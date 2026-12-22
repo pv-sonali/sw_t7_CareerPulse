@@ -1,0 +1,74 @@
+name: CareerPulse CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run backend lint
+        working-directory: backend
+        run: npm run lint --if-present
+
+      - name: Run frontend lint
+        working-directory: frontend
+        run: npm run lint --if-present
+
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test --if-present
+
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npm test --if-present
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start application stack
+        run: docker compose up -d --build --wait --wait-timeout 180
+
+      - name: Verify frontend
+        run: curl --fail --retry 5 --retry-delay 3 http://localhost/
+
+      - name: Verify backend health
+        run: |
+          curl --fail --retry 5 --retry-delay 3 \
+            http://localhost/api/health
+
+      - name: Show container status
+        if: always()
+        run: docker compose ps -a
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
