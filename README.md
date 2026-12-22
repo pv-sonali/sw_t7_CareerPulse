@@ -105,7 +105,7 @@ docker compose up --build -d
 
 | Service | URL |
 |---|---|
-| Frontend | http://localhost |
+| Frontend | http://localhost/ |
 | Backend Health | http://localhost/api/health |
 
 ### 5. Check Container Status
