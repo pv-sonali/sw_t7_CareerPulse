@@ -1,10 +1,142 @@
+
 * {
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
-  box-sizing: border-box;
 }
 
 body {
   font-family: Arial, sans-serif;
-  background: #ffffff;
+  background: #f3f6fc;
+  color: #172033;
+}
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background: linear-gradient(135deg, #e8efff, #f8faff);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 430px;
+  background: white;
+  padding: 36px;
+  border-radius: 16px;
+  box-shadow: 0 12px 35px rgba(25, 45, 90, 0.1);
+}
+
+.auth-card h1 {
+  font-size: 27px;
+  margin-bottom: 10px;
+  color: #172b55;
+}
+
+.auth-card > p {
+  color: #69758b;
+  margin-bottom: 25px;
+  line-height: 1.5;
+}
+
+.auth-card form {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-card label {
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.auth-card input {
+  padding: 13px;
+  margin-bottom: 19px;
+  border: 1px solid #d6ddeb;
+  border-radius: 8px;
+  font-size: 15px;
+  outline: none;
+}
+
+.auth-card input:focus {
+  border-color: #3569df;
+  box-shadow: 0 0 0 3px rgba(53, 105, 223, 0.1);
+}
+
+.auth-card button,
+.dashboard button {
+  padding: 13px;
+  background: #285bd4;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-card button:hover,
+.dashboard button:hover {
+  background: #1948b5;
+}
+
+.auth-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-card .auth-switch {
+  margin-top: 22px;
+  margin-bottom: 0;
+  text-align: center;
+  font-size: 14px;
+}
+
+.auth-switch a {
+  color: #285bd4;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.error-message {
+  padding: 12px;
+  margin-bottom: 18px;
+  background: #fff0f0;
+  border: 1px solid #ffcaca;
+  border-radius: 8px;
+  color: #bd2525;
+  font-size: 14px;
+}
+
+.dashboard {
+  max-width: 800px;
+  margin: 100px auto;
+  padding: 30px;
+  text-align: center;
+}
+
+.dashboard h1 {
+  margin-bottom: 15px;
+}
+
+.dashboard p {
+  margin-bottom: 15px;
+}
+
+.dashboard button {
+  margin-top: 15px;
+  min-width: 120px;
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 25px 20px;
+  }
+
+  .auth-card h1 {
+    font-size: 23px;
+  }
 }
