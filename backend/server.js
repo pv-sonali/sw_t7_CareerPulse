@@ -44,6 +44,13 @@ app.get("/api/health", async (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
+  if (!process.env.JWT_SECRET) {
+    console.error(
+      "JWT_SECRET is required. Set it in backend/.env before starting the backend."
+    );
+    process.exit(1);
+  }
+
   await connectDB();
 
   app.listen(PORT, () => {
