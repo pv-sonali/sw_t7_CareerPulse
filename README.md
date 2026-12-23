@@ -86,14 +86,13 @@ cd CareerPulse
 
 ### 2. Configure Environment Variables
 
-Create a `.env` file with the required backend configuration.
+Create `backend/.env` from `backend/.env.example` and set `JWT_SECRET` to a
+long, random value. Docker Compose loads this file into the backend container
+and configures the MongoDB container address automatically. Do not commit
+`backend/.env`.
 
-```env
-PORT=5000
-MONGO_URI=mongodb://mongodb:27017/careerpulse
-JWT_SECRET=your_secret_key
-NODE_ENV=development
-```
+When running the backend outside Docker, set `MONGO_URI` in `backend/.env` to
+the address of your local MongoDB instance.
 
 ### 3. Start with Docker
 

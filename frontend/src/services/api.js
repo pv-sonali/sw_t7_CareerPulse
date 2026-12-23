@@ -1,54 +1,88 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
+).replace(/\/+$/, "");
+
+const request = async (path, options) => {
+  const url = `${API_BASE}${path}`;
+  const method = options.method || "GET";
+
+  console.info("[CareerPulse API] Request started", { method, url });
+
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch (error) {
+    console.error("[CareerPulse API] Could not reach the backend", {
+      method,
+      url,
+      message: error.message,
+      hint: "Check that the backend is running and /api/health is available.",
+    });
+    throw new Error(
+      "Unable to connect to the server. Check that the backend is running and try again.",
+      { cause: error }
+    );
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    console.error("[CareerPulse API] Backend returned invalid JSON", {
+      method,
+      url,
+      status: response.status,
+      message: error.message,
+    });
+    throw new Error("The server returned an invalid response. Please try again.", {
+      cause: error,
+    });
+  }
+
+  if (!response.ok) {
+    const message = data.message || `Request failed with status ${response.status}`;
+    console.error("[CareerPulse API] Request rejected", {
+      method,
+      url,
+      status: response.status,
+      message,
+    });
+    throw new Error(message);
+  }
+
+  console.debug("[CareerPulse API] Request succeeded", {
+    method,
+    url,
+    status: response.status,
+  });
+  return data;
+};
 
 export const registerUser = async (userData) => {
-  const response = await fetch(`${API_URL}/api/auth/register`, {
+  return request("/auth/register", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(userData),
   });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.message || "Registration failed");
-  }
-
-  return data;
 };
 
 export const loginUser = async (credentials) => {
-  const response = await fetch(`${API_URL}/api/auth/login`, {
+  return request("/auth/login", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(credentials),
   });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.message || "Login failed");
-  }
-
-  return data;
 };
 
 export const getCurrentUser = async (token) => {
-  const response = await fetch(`${API_URL}/api/auth/me`, {
+  return request("/auth/me", {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,
     },
   });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.message || "Unable to fetch user");
-  }
-
-  return data;
 };
