@@ -4,6 +4,8 @@ const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
+const profileRoutes = require("./routes/profileRoutes");
+const jobApplicationRoutes = require("./routes/jobApplicationRoutes");
 
 const app = express();
 
@@ -11,7 +13,8 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);
-
+app.use("/api/profile", profileRoutes);
+app.use("/api/applications", jobApplicationRoutes);
 app.get("/api/health", async (req, res) => {
   try {
     const mongoose = require("mongoose");
