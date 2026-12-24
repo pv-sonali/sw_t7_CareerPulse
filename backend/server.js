@@ -3,18 +3,24 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
+const authRoutes = require("./routes/authRoutes");
+const profileRoutes = require("./routes/profileRoutes");
+const jobApplicationRoutes = require("./routes/jobApplicationRoutes");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
+app.use("/api/auth", authRoutes);
+app.use("/api/profile", profileRoutes);
+app.use("/api/applications", jobApplicationRoutes);
 app.get("/api/health", async (req, res) => {
   try {
     const mongoose = require("mongoose");
 
     if (mongoose.connection.readyState !== 1 ||
-      !mongoose.connection.db) {
+        !mongoose.connection.db) {
       return res.status(503).json({
         status: "unhealthy",
         database: "disconnected"
@@ -41,6 +47,13 @@ app.get("/api/health", async (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
+  if (!process.env.JWT_SECRET) {
+    console.error(
+      "JWT_SECRET is required. Set it in backend/.env before starting the backend."
+    );
+    process.exit(1);
+  }
+
   await connectDB();
 
   app.listen(PORT, () => {

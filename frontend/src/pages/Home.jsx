@@ -1,7 +1,10 @@
 import { Link } from "react-router-dom";
 import "./Home.css";
+import { useNavigate } from "react-router-dom";
 
 function Home() {
+  const navigate = useNavigate();
+
   return (
     <div className="home">
       <header className="navbar">
@@ -14,7 +17,13 @@ function Home() {
           <Link to="/profile">My Profile</Link>
         </nav>
 
-        <button className="login-btn">Get Started</button>
+        <button
+          className="login-btn"
+          onClick={() => navigate("/register")}
+          type="button"
+        >
+          Get Started
+        </button>
       </header>
 
       <main>
