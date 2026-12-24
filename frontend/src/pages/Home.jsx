@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import "./Home.css";
 import { useNavigate } from "react-router-dom";
 
@@ -13,6 +14,7 @@ function Home() {
           <a href="#home">Home</a>
           <a href="#features">Features</a>
           <a href="#about">About</a>
+          <Link to="/profile">My Profile</Link>
         </nav>
 
         <button
