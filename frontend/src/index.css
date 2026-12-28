@@ -111,26 +111,6 @@ body {
   font-size: 14px;
 }
 
-.dashboard {
-  max-width: 800px;
-  margin: 100px auto;
-  padding: 30px;
-  text-align: center;
-}
-
-.dashboard h1 {
-  margin-bottom: 15px;
-}
-
-.dashboard p {
-  margin-bottom: 15px;
-}
-
-.dashboard button {
-  margin-top: 15px;
-  min-width: 120px;
-}
-
 @media (max-width: 480px) {
   .auth-card {
     padding: 25px 20px;

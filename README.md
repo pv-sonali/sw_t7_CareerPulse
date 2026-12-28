@@ -100,6 +100,10 @@ the address of your local MongoDB instance.
 docker compose up --build -d
 ```
 
+MongoDB stores its data in the named `mongodb_data` volume, which survives
+`docker compose down`. To intentionally remove the database and its stored
+data, use `docker compose down -v`.
+
 ### 4. Access the Application
 
 | Service | URL |
