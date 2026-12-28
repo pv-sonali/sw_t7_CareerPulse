@@ -67,19 +67,7 @@ body {
 }
 
 .auth-card button,
-.dashboard button {
-  padding: 13px;
-  background: #285bd4;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.auth-card button:hover,
-.dashboard button:hover {
+.auth-card button:hover {
   background: #1948b5;
 }
 
@@ -109,26 +97,6 @@ body {
   border-radius: 8px;
   color: #bd2525;
   font-size: 14px;
-}
-
-.dashboard {
-  max-width: 800px;
-  margin: 100px auto;
-  padding: 30px;
-  text-align: center;
-}
-
-.dashboard h1 {
-  margin-bottom: 15px;
-}
-
-.dashboard p {
-  margin-bottom: 15px;
-}
-
-.dashboard button {
-  margin-top: 15px;
-  min-width: 120px;
 }
 
 @media (max-width: 480px) {
