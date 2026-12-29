@@ -20,35 +20,35 @@ jobs:
           node-version: 22
 
       - name: Install backend dependencies
-        working-directory: backend
+        working-directory: app/backend
         run: npm ci
 
       - name: Install frontend dependencies
-        working-directory: frontend
+        working-directory: app/frontend
         run: npm ci
 
       - name: Run backend lint
-        working-directory: backend
+        working-directory: app/backend
         run: npm run lint --if-present
 
       - name: Run frontend lint
-        working-directory: frontend
+        working-directory: app/frontend
         run: npm run lint --if-present
 
       - name: Run backend tests
-        working-directory: backend
+        working-directory: app/backend
         run: npm test --if-present
 
       - name: Run frontend tests
-        working-directory: frontend
+        working-directory: app/frontend
         run: npm test --if-present
 
       - name: Create backend environment for Docker Compose
         run: |
-          printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > backend/.env
+          printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > app/backend/.env
 
       - name: Build frontend
-        working-directory: frontend
+        working-directory: app/frontend
         run: npm run build
 
       - name: Build Docker images

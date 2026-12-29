@@ -46,23 +46,30 @@ flowchart TD
 
 ```text
 CareerPulse/
-├── frontend/
-│   ├── src/
-│   ├── Dockerfile
-│   └── package.json
-├── backend/
-│   ├── config/
-│   ├── controllers/
-│   ├── models/
-│   ├── routes/
-│   ├── middleware/
-│   ├── services/
-│   ├── Dockerfile
-│   └── package.json
+├── app/
+│   ├── backend/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   ├── Dockerfile
+│   │   ├── package.json
+│   │   └── .env.example
+│   ├── frontend/
+│   │   ├── nginx/
+│   │   │   └── default.conf
+│   │   ├── src/
+│   │   ├── Dockerfile
+│   │   └── package.json
+│   └── Dockerfile
 ├── nginx/
-│   └── default.conf
+│   └── nginx.conf
 ├── .github/
 │   └── workflows/
+├── docs/
+├── scripts/
+├── tests/
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
@@ -86,12 +93,12 @@ cd CareerPulse
 
 ### 2. Configure Environment Variables
 
-Create `backend/.env` from `backend/.env.example` and set `JWT_SECRET` to a
+Create `app/backend/.env` from `app/backend/.env.example` and set `JWT_SECRET` to a
 long, random value. Docker Compose loads this file into the backend container
 and configures the MongoDB container address automatically. Do not commit
-`backend/.env`.
+`app/backend/.env`.
 
-When running the backend outside Docker, set `MONGO_URI` in `backend/.env` to
+When running the backend outside Docker, set `MONGO_URI` in `app/backend/.env` to
 the address of your local MongoDB instance.
 
 ### 3. Start with Docker
