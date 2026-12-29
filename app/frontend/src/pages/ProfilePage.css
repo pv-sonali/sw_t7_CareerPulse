@@ -1,0 +1,158 @@
+
+.profile-container {
+  min-height: 100vh;
+  padding: 40px 20px;
+  background: #f4f6fb;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  font-family: Arial, sans-serif;
+}
+
+.profile-card {
+  width: 100%;
+  max-width: 850px;
+  padding: 35px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.07);
+}
+
+.profile-header {
+  margin-bottom: 30px;
+}
+
+.profile-label {
+  color: #635bdb;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.profile-header h1 {
+  color: #20243a;
+  margin-bottom: 8px;
+}
+
+.profile-header p {
+  color: #73788c;
+}
+
+.profile-card h3 {
+  color: #30344a;
+  margin: 28px 0 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e9eaf0;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.profile-field label {
+  color: #34384d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.profile-field input,
+.profile-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #dfe2eb;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  font-family: inherit;
+}
+
+.profile-field input:focus,
+.profile-field textarea:focus {
+  border-color: #635bdb;
+  box-shadow: 0 0 0 3px rgba(99, 91, 219, 0.1);
+}
+
+.profile-field small {
+  color: #85899a;
+}
+
+.profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.profile-actions button {
+  border: none;
+  padding: 12px 22px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.profile-actions button:first-child {
+  background: #eef0f5;
+  color: #33384c;
+}
+
+.profile-actions button:last-child {
+  background: #635bdb;
+  color: white;
+}
+
+.profile-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.profile-error,
+.profile-success {
+  padding: 12px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+}
+
+.profile-error {
+  background: #fff0f0;
+  color: #b42318;
+}
+
+.profile-success {
+  background: #eaf8ef;
+  color: #18743a;
+}
+
+.profile-message {
+  padding: 50px;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .profile-card {
+    padding: 22px;
+  }
+
+  .profile-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .profile-actions {
+    flex-direction: column-reverse;
+  }
+
+  .profile-actions button {
+    width: 100%;
+  }
+}
