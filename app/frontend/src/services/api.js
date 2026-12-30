@@ -108,3 +108,13 @@ export const getCurrentUser = async (token) => {
     },
   });
 };
+
+export const getApplications = async (params = {}, signal) => {
+  const response = await api.get("/applications", { params, signal });
+  return response.data;
+};
+
+export const updateApplicationStatus = async (applicationId, status) => {
+  const response = await api.put(`/applications/${applicationId}`, { status });
+  return response.data;
+};
