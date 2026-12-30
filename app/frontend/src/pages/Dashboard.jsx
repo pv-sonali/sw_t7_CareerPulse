@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   createApplication,
+  deleteApplication,
   getApplications,
+  logoutUser,
   updateApplicationStatus,
 } from "../services/api";
 import "./Dashboard.css";
@@ -89,6 +91,7 @@ function Dashboard() {
   const [error, setError] = useState("");
   const [actionMessage, setActionMessage] = useState(null);
   const [updatingIds, setUpdatingIds] = useState({});
+  const [deletingIds, setDeletingIds] = useState({});
   const [refreshTick, setRefreshTick] = useState(0);
   const [isAddApplicationOpen, setIsAddApplicationOpen] = useState(false);
   const [newApplication, setNewApplication] = useState(getInitialApplication);
@@ -289,6 +292,39 @@ function Dashboard() {
     }
   };
 
+  const handleDeleteApplication = async (application) => {
+    if (!window.confirm(`Delete "${application.jobTitle}" at ${application.companyName}?`)) {
+      return;
+    }
+
+    setActionMessage(null);
+    setDeletingIds((previous) => ({ ...previous, [application._id]: true }));
+
+    try {
+      await deleteApplication(application._id);
+      setActionMessage({
+        type: "success",
+        text: `Deleted "${application.jobTitle}" at ${application.companyName}.`,
+      });
+      setLoading(true);
+      setRefreshTick((tick) => tick + 1);
+    } catch (requestError) {
+      setActionMessage({
+        type: "error",
+        text: getApplicationError(
+          requestError,
+          "Could not delete the application. Please try again."
+        ),
+      });
+    } finally {
+      setDeletingIds((previous) => {
+        const next = { ...previous };
+        delete next[application._id];
+        return next;
+      });
+    }
+  };
+
   const handleOpenAddApplication = () => {
     setNewApplication(getInitialApplication());
     setCreateApplicationError("");
@@ -341,7 +377,12 @@ function Dashboard() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } catch {
+      // Clear local auth state even if the server is unreachable.
+    }
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     window.location.href = "/login";
@@ -706,6 +747,7 @@ function Dashboard() {
                     {applications.map((application) => {
                       const slug = getStatusSlug(application.status);
                       const isUpdating = Boolean(updatingIds[application._id]);
+                      const isDeleting = Boolean(deletingIds[application._id]);
 
                       return (
                         <article className="application-row" key={application._id}>
@@ -751,6 +793,15 @@ function Dashboard() {
                           <time className="application-date" dateTime={application.applicationDate || undefined}>
                             {formatDate(application.applicationDate)}
                           </time>
+                          <button
+                            type="button"
+                            className="application-delete-button"
+                            onClick={() => handleDeleteApplication(application)}
+                            disabled={isDeleting || isUpdating}
+                            aria-label={`Delete ${application.jobTitle} at ${application.companyName}`}
+                          >
+                            {isDeleting ? "Deleting…" : "Delete"}
+                          </button>
                         </article>
                       );
                     })}

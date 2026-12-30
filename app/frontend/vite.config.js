@@ -8,6 +8,9 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  test: {
+    environment: "jsdom",
+  },
   server: {
     proxy: {
       "/api": {

@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const { validateProfile } = require("../utils/validation");
 
 // Get logged-in user's profile
 const getProfile = async (req, res) => {
@@ -29,6 +30,14 @@ const getProfile = async (req, res) => {
 const createProfile = async (req, res) => {
   try {
     const userId = req.user.id || req.user._id;
+    const profileErrors = validateProfile(req.body);
+
+    if (profileErrors.length > 0) {
+      return res.status(400).json({
+        message: "Invalid profile data",
+        errors: profileErrors,
+      });
+    }
 
     const user = await User.findById(userId);
 
@@ -74,6 +83,14 @@ const createProfile = async (req, res) => {
 const updateProfile = async (req, res) => {
   try {
     const userId = req.user.id || req.user._id;
+    const profileErrors = validateProfile(req.body);
+
+    if (profileErrors.length > 0) {
+      return res.status(400).json({
+        message: "Invalid profile data",
+        errors: profileErrors,
+      });
+    }
 
     const fields = [
       "phone",

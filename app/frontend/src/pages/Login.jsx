@@ -80,6 +80,9 @@ function Login() {
         <p className="auth-switch">
           Don't have an account? <Link to="/register">Register</Link>
         </p>
+        <p className="auth-switch">
+          <Link to="/forgot-password">Forgot password?</Link>
+        </p>
       </section>
     </main>
   );
