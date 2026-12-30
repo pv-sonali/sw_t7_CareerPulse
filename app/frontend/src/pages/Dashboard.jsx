@@ -1,9 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../services/api";
+import { getApplications, updateApplicationStatus } from "../services/api";
 import "./Dashboard.css";
 
 const statuses = ["Applied", "Under Review", "Interview", "Selected", "Rejected"];
+const PAGE_LIMIT = 8;
+
+const emptyStatusCounts = statuses.reduce((acc, status) => {
+  acc[status] = 0;
+  return acc;
+}, {});
+
+const sortOptions = [
+  { value: "createdAt", label: "Date added" },
+  { value: "applicationDate", label: "Application date" },
+  { value: "companyName", label: "Company" },
+  { value: "jobTitle", label: "Job title" },
+  { value: "status", label: "Status" },
+];
 
 const formatDate = (date) => {
   if (!date) return "Date not set";
@@ -18,43 +32,134 @@ const formatDate = (date) => {
       });
 };
 
-const getApplicationError = (requestError) =>
-  requestError.response?.data?.message ||
-  "We couldn't load your applications. Please try again.";
+const getApplicationError = (requestError, fallback) =>
+  requestError.response?.data?.message || fallback;
+
+const getStatusSlug = (status) =>
+  (status || "applied").toLowerCase().replaceAll(" ", "-");
 
 function Dashboard() {
   const user = JSON.parse(localStorage.getItem("user") || "null");
+
   const [applications, setApplications] = useState([]);
+  const [statusCounts, setStatusCounts] = useState(emptyStatusCounts);
+  const [totalAllApplications, setTotalAllApplications] = useState(0);
+  const [pagination, setPagination] = useState({
+    totalApplications: 0,
+    totalPages: 0,
+    currentPage: 1,
+    limit: PAGE_LIMIT,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [locationInput, setLocationInput] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [sortBy, setSortBy] = useState("createdAt");
+  const [sortOrder, setSortOrder] = useState("desc");
+  const [page, setPage] = useState(1);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionMessage, setActionMessage] = useState(null);
+  const [updatingIds, setUpdatingIds] = useState({});
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  const requestApplications = useCallback(
-    async () => (await api.get("/applications")).data.applications,
-    []
-  );
-
-  const loadApplications = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      setApplications(await requestApplications());
-    } catch (requestError) {
-      setError(getApplicationError(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, [requestApplications]);
-
+  // Debounce search input
   useEffect(() => {
+    const timer = setTimeout(() => {
+      const nextSearch = searchInput.trim();
+      if (nextSearch !== searchQuery) {
+        setLoading(true);
+        setSearchQuery(nextSearch);
+        setPage(1);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery]);
+
+  // Debounce location input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const nextLocation = locationInput.trim();
+      if (nextLocation !== locationFilter) {
+        setLoading(true);
+        setLocationFilter(nextLocation);
+        setPage(1);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [locationInput, locationFilter]);
+
+  // Fetch applications from backend API whenever filters, sort, pagination, or refresh changes
+  useEffect(() => {
+    const controller = new AbortController();
     let active = true;
 
-    requestApplications()
-      .then((items) => {
-        if (active) setApplications(items);
+    const params = {
+      page,
+      limit: PAGE_LIMIT,
+      sortBy,
+      sortOrder,
+    };
+
+    if (searchQuery) params.search = searchQuery;
+    if (statusFilter) params.status = statusFilter;
+    if (locationFilter) params.location = locationFilter;
+
+    getApplications(params, controller.signal)
+      .then((data) => {
+        if (!active) return;
+
+        const items = Array.isArray(data.applications) ? data.applications : [];
+        const derivedCounts = statuses.reduce((acc, status) => {
+          acc[status] = items.filter((item) => item.status === status).length;
+          return acc;
+        }, {});
+
+        const nextStatusCounts = data.statusCounts
+          ? { ...emptyStatusCounts, ...data.statusCounts }
+          : derivedCounts;
+
+        const nextTotalAll =
+          typeof data.totalAllApplications === "number"
+            ? data.totalAllApplications
+            : data.totalApplications ?? items.length;
+
+        setApplications(items);
+        setStatusCounts(nextStatusCounts);
+        setTotalAllApplications(nextTotalAll);
+        setPagination({
+          totalApplications: data.totalApplications ?? items.length,
+          totalPages: data.totalPages ?? 0,
+          currentPage: data.currentPage ?? page,
+          limit: data.limit ?? PAGE_LIMIT,
+          hasNextPage: Boolean(data.hasNextPage),
+          hasPreviousPage: Boolean(data.hasPreviousPage),
+        });
+        setError("");
       })
       .catch((requestError) => {
-        if (active) setError(getApplicationError(requestError));
+        if (
+          !active ||
+          requestError.code === "ERR_CANCELED" ||
+          requestError.name === "CanceledError" ||
+          requestError.name === "AbortError"
+        ) {
+          return;
+        }
+
+        setError(
+          getApplicationError(
+            requestError,
+            "We couldn't load your applications. Please try again."
+          )
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -62,8 +167,87 @@ function Dashboard() {
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [requestApplications]);
+  }, [page, searchQuery, statusFilter, locationFilter, sortBy, sortOrder, refreshTick]);
+
+  const triggerReload = () => {
+    setLoading(true);
+    setError("");
+    setRefreshTick((tick) => tick + 1);
+  };
+
+  const handleStatusFilterChange = (nextStatus) => {
+    setLoading(true);
+    setError("");
+    setStatusFilter(nextStatus);
+    setPage(1);
+  };
+
+  const handleSortByChange = (nextSortBy) => {
+    setLoading(true);
+    setError("");
+    setSortBy(nextSortBy);
+    setPage(1);
+  };
+
+  const handleSortOrderToggle = () => {
+    setLoading(true);
+    setError("");
+    setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+    setPage(1);
+  };
+
+  const handlePageChange = (nextPage) => {
+    setLoading(true);
+    setError("");
+    setPage(nextPage);
+  };
+
+  const handleClearFilters = () => {
+    setLoading(true);
+    setError("");
+    setSearchInput("");
+    setSearchQuery("");
+    setLocationInput("");
+    setLocationFilter("");
+    setStatusFilter("");
+    setSortBy("createdAt");
+    setSortOrder("desc");
+    setPage(1);
+  };
+
+  const handleStatusUpdate = async (application, nextStatus) => {
+    if (!application?._id || nextStatus === application.status) return;
+
+    const applicationId = application._id;
+    setActionMessage(null);
+    setUpdatingIds((prev) => ({ ...prev, [applicationId]: true }));
+
+    try {
+      await updateApplicationStatus(applicationId, nextStatus);
+      setActionMessage({
+        type: "success",
+        text: `Updated "${application.jobTitle}" at ${application.companyName} to ${nextStatus}.`,
+      });
+      setLoading(true);
+      setRefreshTick((tick) => tick + 1);
+    } catch (requestError) {
+      setActionMessage({
+        type: "error",
+        text: getApplicationError(
+          requestError,
+          "Could not update application status. Please try again."
+        ),
+      });
+    } finally {
+      setUpdatingIds((prev) => {
+        const next = { ...prev };
+        delete next[applicationId];
+        return next;
+      });
+    }
+  };
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -71,16 +255,18 @@ function Dashboard() {
     window.location.href = "/login";
   };
 
-  const counts = statuses.reduce((result, status) => {
-    result[status] = applications.filter(
-      (application) => application.status === status
-    ).length;
-    return result;
-  }, {});
-  const totalApplications = applications.length;
-  const inProgress = counts.Applied + counts["Under Review"];
-  const maxStatusCount = Math.max(1, ...Object.values(counts));
-  const recentApplications = applications.slice(0, 5);
+  const hasActiveFilters = Boolean(searchQuery || statusFilter || locationFilter);
+  const inProgress = statusCounts.Applied + statusCounts["Under Review"];
+  const maxStatusCount = Math.max(1, ...Object.values(statusCounts));
+
+  const startItem =
+    pagination.totalApplications === 0
+      ? 0
+      : (pagination.currentPage - 1) * pagination.limit + 1;
+  const endItem = Math.min(
+    pagination.currentPage * pagination.limit,
+    pagination.totalApplications
+  );
 
   return (
     <div className="dashboard-layout">
@@ -101,7 +287,7 @@ function Dashboard() {
             </svg>
             Overview
           </Link>
-          <a className="dashboard-nav-link" href="#recent-applications">
+          <a className="dashboard-nav-link" href="#applications">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 4.5h10M7 8.5h10M7 12.5h6M5 2.5h14a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2-3-2-2 2v-19a1 1 0 0 1 1-1Z" />
             </svg>
@@ -174,7 +360,7 @@ function Dashboard() {
             {error && (
               <div className="dashboard-error" role="alert">
                 <span>{error}</span>
-                <button onClick={loadApplications} disabled={loading}>Try again</button>
+                <button onClick={triggerReload} disabled={loading}>Try again</button>
               </div>
             )}
 
@@ -182,25 +368,25 @@ function Dashboard() {
               <article className="stat-card">
                 <span className="stat-icon stat-icon-blue" aria-hidden="true">↗</span>
                 <span className="stat-label">Applications</span>
-                <strong className="stat-value">{loading ? "—" : totalApplications}</strong>
+                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : totalAllApplications}</strong>
                 <span className="stat-note">Total tracked</span>
               </article>
               <article className="stat-card">
                 <span className="stat-icon stat-icon-violet" aria-hidden="true">◷</span>
                 <span className="stat-label">In progress</span>
-                <strong className="stat-value">{loading ? "—" : inProgress}</strong>
+                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : inProgress}</strong>
                 <span className="stat-note">Applied or under review</span>
               </article>
               <article className="stat-card">
                 <span className="stat-icon stat-icon-amber" aria-hidden="true">✦</span>
                 <span className="stat-label">Interviews</span>
-                <strong className="stat-value">{loading ? "—" : counts.Interview}</strong>
+                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : statusCounts.Interview}</strong>
                 <span className="stat-note">Keep preparing</span>
               </article>
               <article className="stat-card">
                 <span className="stat-icon stat-icon-green" aria-hidden="true">✓</span>
                 <span className="stat-label">Offers</span>
-                <strong className="stat-value">{loading ? "—" : counts.Selected}</strong>
+                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : statusCounts.Selected}</strong>
                 <span className="stat-note">Selected opportunities</span>
               </article>
             </div>
@@ -213,10 +399,19 @@ function Dashboard() {
                   <p className="eyebrow">AT A GLANCE</p>
                   <h2 id="status-heading">Application status</h2>
                 </div>
+                {statusFilter && (
+                  <button
+                    type="button"
+                    className="panel-reset-link"
+                    onClick={() => handleStatusFilterChange("")}
+                  >
+                    Show all
+                  </button>
+                )}
               </div>
-              {loading ? (
+              {loading && totalAllApplications === 0 ? (
                 <p className="panel-message">Loading your status…</p>
-              ) : totalApplications === 0 ? (
+              ) : totalAllApplications === 0 ? (
                 <div className="panel-empty">
                   <span className="empty-icon" aria-hidden="true">◎</span>
                   <strong>Your progress starts here</strong>
@@ -224,59 +419,260 @@ function Dashboard() {
                 </div>
               ) : (
                 <div className="status-list">
-                  {statuses.map((status) => (
-                    <div className="status-row" key={status}>
-                      <span className={`status-dot status-dot-${status.toLowerCase().replaceAll(" ", "-")}`} />
-                      <span className="status-name">{status}</span>
-                      <span className="status-count">{counts[status]}</span>
-                      <span className="status-track" aria-hidden="true">
-                        <span
-                          className={`status-fill status-fill-${status.toLowerCase().replaceAll(" ", "-")}`}
-                          style={{ width: `${(counts[status] / maxStatusCount) * 100}%` }}
-                        />
-                      </span>
-                    </div>
-                  ))}
+                  {statuses.map((status) => {
+                    const slug = getStatusSlug(status);
+                    const isActive = statusFilter === status;
+
+                    return (
+                      <button
+                        type="button"
+                        className={`status-row status-row-button${isActive ? " is-active" : ""}`}
+                        key={status}
+                        onClick={() =>
+                          handleStatusFilterChange(isActive ? "" : status)
+                        }
+                        aria-pressed={isActive}
+                      >
+                        <span className={`status-dot status-dot-${slug}`} />
+                        <span className="status-name">{status}</span>
+                        <span className="status-count">{statusCounts[status]}</span>
+                        <span className="status-track" aria-hidden="true">
+                          <span
+                            className={`status-fill status-fill-${slug}`}
+                            style={{ width: `${(statusCounts[status] / maxStatusCount) * 100}%` }}
+                          />
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </section>
 
-            <section className="dashboard-panel recent-panel" id="recent-applications" aria-labelledby="recent-heading">
+            <section className="dashboard-panel recent-panel" id="applications" aria-labelledby="recent-heading">
               <div className="panel-heading">
                 <div>
-                  <p className="eyebrow">LATEST UPDATES</p>
-                  <h2 id="recent-heading">Recent applications</h2>
+                  <p className="eyebrow">APPLICATION TRACKER</p>
+                  <h2 id="recent-heading">Your applications</h2>
                 </div>
-                <span className="recent-count">Latest 5</span>
+                <span className="recent-count">
+                  {pagination.totalApplications} {pagination.totalApplications === 1 ? "result" : "results"}
+                </span>
               </div>
-              {loading ? (
+
+              <div className="tracker-toolbar" role="search" aria-label="Search and filter applications">
+                <div className="toolbar-search">
+                  <label htmlFor="application-search" className="sr-only">
+                    Search applications by company or job title
+                  </label>
+                  <input
+                    id="application-search"
+                    type="search"
+                    className="toolbar-input"
+                    placeholder="Search company or job title…"
+                    value={searchInput}
+                    onChange={(event) => setSearchInput(event.target.value)}
+                  />
+                </div>
+
+                <div className="toolbar-filters">
+                  <label htmlFor="application-status-filter" className="sr-only">
+                    Filter by status
+                  </label>
+                  <select
+                    id="application-status-filter"
+                    className="toolbar-select"
+                    value={statusFilter}
+                    onChange={(event) => handleStatusFilterChange(event.target.value)}
+                  >
+                    <option value="">All statuses</option>
+                    {statuses.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label htmlFor="application-location-filter" className="sr-only">
+                    Filter by location
+                  </label>
+                  <input
+                    id="application-location-filter"
+                    type="search"
+                    className="toolbar-input toolbar-location"
+                    placeholder="Location…"
+                    value={locationInput}
+                    onChange={(event) => setLocationInput(event.target.value)}
+                  />
+
+                  <label htmlFor="application-sort-by" className="sr-only">
+                    Sort applications by
+                  </label>
+                  <select
+                    id="application-sort-by"
+                    className="toolbar-select"
+                    value={sortBy}
+                    onChange={(event) => handleSortByChange(event.target.value)}
+                  >
+                    {sortOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        Sort: {option.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    className="toolbar-icon-button"
+                    onClick={handleSortOrderToggle}
+                    aria-label={
+                      sortOrder === "asc"
+                        ? "Sort ascending. Click to sort descending."
+                        : "Sort descending. Click to sort ascending."
+                    }
+                    title={sortOrder === "asc" ? "Ascending" : "Descending"}
+                  >
+                    {sortOrder === "asc" ? "↑" : "↓"}
+                  </button>
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      className="toolbar-clear-button"
+                      onClick={handleClearFilters}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {actionMessage && (
+                <div
+                  className={`tracker-feedback tracker-feedback-${actionMessage.type}`}
+                  role={actionMessage.type === "error" ? "alert" : "status"}
+                >
+                  <span>{actionMessage.text}</span>
+                  <button
+                    type="button"
+                    onClick={() => setActionMessage(null)}
+                    aria-label="Dismiss message"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+
+              {loading && applications.length === 0 ? (
                 <p className="panel-message">Loading your applications…</p>
-              ) : recentApplications.length === 0 ? (
+              ) : applications.length === 0 ? (
                 <div className="panel-empty recent-empty">
                   <span className="empty-icon" aria-hidden="true">▤</span>
-                  <strong>No applications yet</strong>
-                  <p>Your tracked opportunities will appear here.</p>
+                  <strong>
+                    {hasActiveFilters
+                      ? "No matching applications"
+                      : "No applications yet"}
+                  </strong>
+                  <p>
+                    {hasActiveFilters
+                      ? "Try adjusting your search or filter criteria."
+                      : "Your tracked opportunities will appear here."}
+                  </p>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      className="empty-action-button"
+                      onClick={handleClearFilters}
+                    >
+                      Clear filters
+                    </button>
+                  )}
                 </div>
               ) : (
-                <div className="application-list">
-                  {recentApplications.map((application) => (
-                    <article className="application-row" key={application._id}>
-                      <span className="company-avatar" aria-hidden="true">
-                        {(application.companyName || "?").slice(0, 1).toUpperCase()}
+                <>
+                  <div className={`application-list${loading ? " is-loading" : ""}`}>
+                    {applications.map((application) => {
+                      const slug = getStatusSlug(application.status);
+                      const isUpdating = Boolean(updatingIds[application._id]);
+
+                      return (
+                        <article className="application-row" key={application._id}>
+                          <span className="company-avatar" aria-hidden="true">
+                            {(application.companyName || "?").slice(0, 1).toUpperCase()}
+                          </span>
+                          <div className="application-copy">
+                            <strong>{application.jobTitle}</strong>
+                            <span>
+                              {application.companyName}
+                              {application.jobLocation ? ` · ${application.jobLocation}` : ""}
+                              {application.jobType ? ` · ${application.jobType}` : ""}
+                            </span>
+                          </div>
+                          <div className="application-status-control">
+                            <label
+                              htmlFor={`status-${application._id}`}
+                              className="sr-only"
+                            >
+                              Update status for {application.jobTitle} at {application.companyName}
+                            </label>
+                            <select
+                              id={`status-${application._id}`}
+                              className={`application-status-select status-badge-${slug}`}
+                              value={application.status || "Applied"}
+                              disabled={isUpdating}
+                              onChange={(event) =>
+                                handleStatusUpdate(application, event.target.value)
+                              }
+                            >
+                              {statuses.map((status) => (
+                                <option key={status} value={status}>
+                                  {status}
+                                </option>
+                              ))}
+                            </select>
+                            {isUpdating && (
+                              <span className="status-saving" aria-live="polite">
+                                Saving…
+                              </span>
+                            )}
+                          </div>
+                          <time className="application-date" dateTime={application.applicationDate || undefined}>
+                            {formatDate(application.applicationDate)}
+                          </time>
+                        </article>
+                      );
+                    })}
+                  </div>
+
+                  {pagination.totalPages > 1 && (
+                    <nav className="tracker-pagination" aria-label="Applications pagination">
+                      <span className="pagination-summary">
+                        Showing {startItem}–{endItem} of {pagination.totalApplications}
                       </span>
-                      <div className="application-copy">
-                        <strong>{application.jobTitle}</strong>
-                        <span>{application.companyName}{application.jobLocation ? ` · ${application.jobLocation}` : ""}</span>
+                      <div className="pagination-controls">
+                        <button
+                          type="button"
+                          className="pagination-button"
+                          onClick={() => handlePageChange(page - 1)}
+                          disabled={!pagination.hasPreviousPage || loading}
+                        >
+                          Previous
+                        </button>
+                        <span className="pagination-page">
+                          Page {pagination.currentPage} of {pagination.totalPages}
+                        </span>
+                        <button
+                          type="button"
+                          className="pagination-button"
+                          onClick={() => handlePageChange(page + 1)}
+                          disabled={!pagination.hasNextPage || loading}
+                        >
+                          Next
+                        </button>
                       </div>
-                      <span className={`application-status status-badge-${(application.status || "applied").toLowerCase().replaceAll(" ", "-")}`}>
-                        {application.status || "Applied"}
-                      </span>
-                      <time className="application-date" dateTime={application.applicationDate || undefined}>
-                        {formatDate(application.applicationDate)}
-                      </time>
-                    </article>
-                  ))}
-                </div>
+                    </nav>
+                  )}
+                </>
               )}
             </section>
           </div>

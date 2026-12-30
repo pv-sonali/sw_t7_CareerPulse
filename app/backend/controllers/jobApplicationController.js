@@ -1,4 +1,5 @@
 
+const mongoose = require("mongoose");
 const JobApplication = require("../models/JobApplication");
 
 // Create application
@@ -132,8 +133,9 @@ const getApplications = async (req, res) => {
     }
 
     // Only retrieve applications belonging to logged-in user
+    const userId = req.user.id || req.user._id;
     const query = {
-      user: req.user.id || req.user._id
+      user: userId
     };
 
     // Search company name and job title
@@ -186,22 +188,45 @@ const getApplications = async (req, res) => {
       _id: 1
     };
 
-    // Retrieve applications and total count simultaneously
-    const [applications, totalApplications] = await Promise.all([
+    // Retrieve applications, filtered total count, and overall status breakdown simultaneously
+    const [applications, totalApplications, statusSummary] = await Promise.all([
       JobApplication.find(query)
         .sort(sort)
         .skip(skip)
         .limit(limitNumber)
         .lean(),
 
-      JobApplication.countDocuments(query)
+      JobApplication.countDocuments(query),
+
+      JobApplication.aggregate([
+        { $match: { user: new mongoose.Types.ObjectId(userId) } },
+        { $group: { _id: "$status", count: { $sum: 1 } } }
+      ])
     ]);
+
+    const statusCounts = allowedStatuses.reduce((acc, statusName) => {
+      acc[statusName] = 0;
+      return acc;
+    }, {});
+
+    statusSummary.forEach((entry) => {
+      if (Object.prototype.hasOwnProperty.call(statusCounts, entry._id)) {
+        statusCounts[entry._id] = entry.count;
+      }
+    });
+
+    const totalAllApplications = Object.values(statusCounts).reduce(
+      (sum, count) => sum + count,
+      0
+    );
 
     return res.status(200).json({
       success: true,
       message: "Applications retrieved successfully",
       count: applications.length,
       totalApplications,
+      totalAllApplications,
+      statusCounts,
       totalPages: Math.ceil(totalApplications / limitNumber),
       currentPage: pageNumber,
       limit: limitNumber,
