@@ -49,7 +49,7 @@ const PORT = process.env.PORT || 5000;
 const startServer = async () => {
   if (!process.env.JWT_SECRET) {
     console.error(
-      "JWT_SECRET is required. Set it in backend/.env before starting the backend."
+      "JWT_SECRET is required. Set it in the root .env file or the process environment."
     );
     process.exit(1);
   }

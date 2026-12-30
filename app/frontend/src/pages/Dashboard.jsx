@@ -1,10 +1,33 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getApplications, updateApplicationStatus } from "../services/api";
+import {
+  createApplication,
+  getApplications,
+  updateApplicationStatus,
+} from "../services/api";
 import "./Dashboard.css";
 
 const statuses = ["Applied", "Under Review", "Interview", "Selected", "Rejected"];
 const PAGE_LIMIT = 8;
+const jobTypes = ["Full-time", "Part-time", "Internship", "Contract", "Remote"];
+
+const getInitialApplication = () => {
+  const now = new Date();
+  const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+
+  return {
+    companyName: "",
+    jobTitle: "",
+    jobLocation: "",
+    jobType: "Full-time",
+    applicationDate: localDate,
+    status: "Applied",
+    jobLink: "",
+    notes: "",
+  };
+};
 
 const emptyStatusCounts = statuses.reduce((acc, status) => {
   acc[status] = 0;
@@ -67,6 +90,23 @@ function Dashboard() {
   const [actionMessage, setActionMessage] = useState(null);
   const [updatingIds, setUpdatingIds] = useState({});
   const [refreshTick, setRefreshTick] = useState(0);
+  const [isAddApplicationOpen, setIsAddApplicationOpen] = useState(false);
+  const [newApplication, setNewApplication] = useState(getInitialApplication);
+  const [isCreatingApplication, setIsCreatingApplication] = useState(false);
+  const [createApplicationError, setCreateApplicationError] = useState("");
+
+  useEffect(() => {
+    if (!isAddApplicationOpen) return undefined;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape" && !isCreatingApplication) {
+        setIsAddApplicationOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [isAddApplicationOpen, isCreatingApplication]);
 
   // Debounce search input
   useEffect(() => {
@@ -246,6 +286,58 @@ function Dashboard() {
         delete next[applicationId];
         return next;
       });
+    }
+  };
+
+  const handleOpenAddApplication = () => {
+    setNewApplication(getInitialApplication());
+    setCreateApplicationError("");
+    setIsAddApplicationOpen(true);
+  };
+
+  const handleCloseAddApplication = () => {
+    if (isCreatingApplication) return;
+    setIsAddApplicationOpen(false);
+    setCreateApplicationError("");
+  };
+
+  const handleNewApplicationChange = (event) => {
+    const { name, value } = event.target;
+    setNewApplication((previous) => ({ ...previous, [name]: value }));
+  };
+
+  const handleCreateApplication = async (event) => {
+    event.preventDefault();
+    setCreateApplicationError("");
+    setIsCreatingApplication(true);
+
+    try {
+      await createApplication({
+        ...newApplication,
+        companyName: newApplication.companyName.trim(),
+        jobTitle: newApplication.jobTitle.trim(),
+        jobLocation: newApplication.jobLocation.trim(),
+        jobLink: newApplication.jobLink.trim(),
+        notes: newApplication.notes.trim(),
+      });
+
+      setIsAddApplicationOpen(false);
+      setNewApplication(getInitialApplication());
+      setActionMessage({
+        type: "success",
+        text: "Application added successfully.",
+      });
+      setLoading(true);
+      setRefreshTick((tick) => tick + 1);
+    } catch (requestError) {
+      setCreateApplicationError(
+        getApplicationError(
+          requestError,
+          "Could not add this application. Please try again."
+        )
+      );
+    } finally {
+      setIsCreatingApplication(false);
     }
   };
 
@@ -455,9 +547,19 @@ function Dashboard() {
                   <p className="eyebrow">APPLICATION TRACKER</p>
                   <h2 id="recent-heading">Your applications</h2>
                 </div>
-                <span className="recent-count">
-                  {pagination.totalApplications} {pagination.totalApplications === 1 ? "result" : "results"}
-                </span>
+                <div className="tracker-heading-actions">
+                  <span className="recent-count">
+                    {pagination.totalApplications} {pagination.totalApplications === 1 ? "result" : "results"}
+                  </span>
+                  <button
+                    type="button"
+                    className="add-application-button"
+                    onClick={handleOpenAddApplication}
+                  >
+                    <span aria-hidden="true">+</span>
+                    Add application
+                  </button>
+                </div>
               </div>
 
               <div className="tracker-toolbar" role="search" aria-label="Search and filter applications">
@@ -587,6 +689,16 @@ function Dashboard() {
                       Clear filters
                     </button>
                   )}
+                  {!hasActiveFilters && (
+                    <button
+                      type="button"
+                      className="empty-add-application-button"
+                      onClick={handleOpenAddApplication}
+                    >
+                      <span aria-hidden="true">+</span>
+                      Add your first application
+                    </button>
+                  )}
                 </div>
               ) : (
                 <>
@@ -679,6 +791,155 @@ function Dashboard() {
           <footer className="dashboard-footer">A little progress each day adds up to big results.</footer>
         </div>
       </main>
+
+      {isAddApplicationOpen && (
+        <div
+          className="application-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) handleCloseAddApplication();
+          }}
+        >
+          <section
+            className="application-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-application-heading"
+          >
+            <header className="application-modal-header">
+              <div>
+                <p className="eyebrow">APPLICATION TRACKER</p>
+                <h2 id="add-application-heading">Add an application</h2>
+              </div>
+              <button
+                type="button"
+                className="application-modal-close"
+                onClick={handleCloseAddApplication}
+                disabled={isCreatingApplication}
+                aria-label="Close add application form"
+              >
+                ×
+              </button>
+            </header>
+
+            <form className="application-form" onSubmit={handleCreateApplication}>
+              {createApplicationError && (
+                <p className="application-form-error" role="alert">
+                  {createApplicationError}
+                </p>
+              )}
+
+              <div className="application-form-grid">
+                <label className="application-form-field">
+                  Company name <span aria-hidden="true">*</span>
+                  <input
+                    autoFocus
+                    name="companyName"
+                    value={newApplication.companyName}
+                    onChange={handleNewApplicationChange}
+                    placeholder="e.g. Northstar"
+                    maxLength={120}
+                    required
+                  />
+                </label>
+                <label className="application-form-field">
+                  Job title <span aria-hidden="true">*</span>
+                  <input
+                    name="jobTitle"
+                    value={newApplication.jobTitle}
+                    onChange={handleNewApplicationChange}
+                    placeholder="e.g. Product Designer"
+                    maxLength={120}
+                    required
+                  />
+                </label>
+                <label className="application-form-field">
+                  Location
+                  <input
+                    name="jobLocation"
+                    value={newApplication.jobLocation}
+                    onChange={handleNewApplicationChange}
+                    placeholder="e.g. Remote"
+                    maxLength={120}
+                  />
+                </label>
+                <label className="application-form-field">
+                  Job type
+                  <select
+                    name="jobType"
+                    value={newApplication.jobType}
+                    onChange={handleNewApplicationChange}
+                  >
+                    {jobTypes.map((jobType) => (
+                      <option key={jobType} value={jobType}>{jobType}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="application-form-field">
+                  Application date
+                  <input
+                    type="date"
+                    name="applicationDate"
+                    value={newApplication.applicationDate}
+                    onChange={handleNewApplicationChange}
+                  />
+                </label>
+                <label className="application-form-field">
+                  Status
+                  <select
+                    name="status"
+                    value={newApplication.status}
+                    onChange={handleNewApplicationChange}
+                  >
+                    {statuses.map((status) => (
+                      <option key={status} value={status}>{status}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="application-form-field application-form-wide">
+                  Job link
+                  <input
+                    type="url"
+                    name="jobLink"
+                    value={newApplication.jobLink}
+                    onChange={handleNewApplicationChange}
+                    placeholder="https://example.com/job"
+                    maxLength={2048}
+                  />
+                </label>
+                <label className="application-form-field application-form-wide">
+                  Notes
+                  <textarea
+                    name="notes"
+                    value={newApplication.notes}
+                    onChange={handleNewApplicationChange}
+                    placeholder="Add a reminder or details about this role"
+                    rows={3}
+                    maxLength={2000}
+                  />
+                </label>
+              </div>
+
+              <div className="application-form-actions">
+                <button
+                  type="button"
+                  className="application-form-cancel"
+                  onClick={handleCloseAddApplication}
+                  disabled={isCreatingApplication}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="add-application-button"
+                  disabled={isCreatingApplication}
+                >
+                  {isCreatingApplication ? "Saving…" : "Add application"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

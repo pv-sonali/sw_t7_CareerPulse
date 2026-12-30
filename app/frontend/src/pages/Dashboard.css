@@ -527,6 +527,59 @@
   font-size: 15px;
 }
 
+.tracker-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.add-application-button,
+.empty-add-application-button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  color: #fff;
+  background: #3974e8;
+  border: 1px solid #3974e8;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.add-application-button:hover:not(:disabled),
+.empty-add-application-button:hover {
+  background: #2f65d4;
+  border-color: #2f65d4;
+  transform: translateY(-1px);
+}
+
+.add-application-button:focus-visible,
+.empty-add-application-button:focus-visible,
+.application-modal-close:focus-visible,
+.application-form-cancel:focus-visible {
+  outline: 2px solid #3974e8;
+  outline-offset: 2px;
+}
+
+.add-application-button > span,
+.empty-add-application-button > span {
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.add-application-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .text-link {
   font-size: 11px;
 }
@@ -744,6 +797,176 @@
 
 .empty-action-button {
   margin-top: 12px;
+}
+
+.empty-add-application-button {
+  margin-top: 13px;
+}
+
+.application-modal-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px;
+  background: rgba(18, 30, 52, 0.48);
+  backdrop-filter: blur(3px);
+}
+
+.application-modal {
+  width: min(100%, 620px);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 25px;
+  background: #fff;
+  border: 1px solid #e8edf5;
+  border-radius: 15px;
+  box-shadow: 0 24px 70px rgba(20, 35, 67, 0.24);
+}
+
+.application-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.application-modal-header .eyebrow {
+  margin: 0 0 6px;
+}
+
+.application-modal-header h2 {
+  margin: 0;
+  color: #1d2b45;
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+
+.application-modal-close {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  color: #69758b;
+  background: #f5f7fb;
+  border: 1px solid #e8edf5;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.application-modal-close:hover:not(:disabled) {
+  color: #273550;
+  background: #edf1f8;
+}
+
+.application-modal-close:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.application-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 13px;
+}
+
+.application-form-field {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: #44516a;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.application-form-field > span {
+  color: #b25359;
+}
+
+.application-form-field input,
+.application-form-field select,
+.application-form-field textarea {
+  width: 100%;
+  min-height: 39px;
+  padding: 9px 11px;
+  color: #25334c;
+  background: #fbfcfe;
+  border: 1px solid #dfe5ef;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.application-form-field textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+.application-form-field input::placeholder,
+.application-form-field textarea::placeholder {
+  color: #9aa4b6;
+}
+
+.application-form-field input:focus,
+.application-form-field select:focus,
+.application-form-field textarea:focus {
+  outline: none;
+  background: #fff;
+  border-color: #5b89eb;
+  box-shadow: 0 0 0 3px rgba(57, 116, 232, 0.12);
+}
+
+.application-form-wide {
+  grid-column: 1 / -1;
+}
+
+.application-form-error {
+  margin: 0 0 15px;
+  padding: 10px 12px;
+  color: #a33a46;
+  background: #fff1f2;
+  border: 1px solid #f6d7da;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.application-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 21px;
+  padding-top: 17px;
+  border-top: 1px solid #edf0f5;
+}
+
+.application-form-cancel {
+  min-height: 36px;
+  padding: 0 12px;
+  color: #5d6980;
+  background: #fff;
+  border: 1px solid #dfe5ef;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.application-form-cancel:hover:not(:disabled) {
+  background: #f7f9fc;
+}
+
+.application-form-cancel:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .application-list.is-loading {
@@ -1111,6 +1334,10 @@
   .dashboard-panel {
     padding: 17px;
   }
+
+  .tracker-heading-actions {
+    gap: 8px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -1163,6 +1390,37 @@
 
   .toolbar-location {
     max-width: none;
+  }
+
+  .panel-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .tracker-heading-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .application-modal-backdrop {
+    align-items: end;
+    padding: 12px;
+  }
+
+  .application-modal {
+    max-height: calc(100vh - 24px);
+    padding: 20px 16px;
+    border-radius: 14px;
+  }
+
+  .application-form-grid {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .application-form-wide {
+    grid-column: auto;
   }
 }
 
