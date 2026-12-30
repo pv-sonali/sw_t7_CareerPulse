@@ -6,6 +6,7 @@ const API_BASE = (
 
 const api = axios.create({
   baseURL: API_BASE,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
@@ -22,6 +23,35 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes("/auth/")
+    ) {
+      originalRequest._retry = true;
+      try {
+        const refreshResponse = await api.post("/auth/refresh");
+        localStorage.setItem("token", refreshResponse.data.token);
+        originalRequest.headers.Authorization =
+          `Bearer ${refreshResponse.data.token}`;
+        return api(originalRequest);
+      } catch {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        window.location.href = "/login";
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 export default api;
 
 const request = async (path, options) => {
@@ -32,7 +62,7 @@ const request = async (path, options) => {
 
   let response;
   try {
-    response = await fetch(url, options);
+    response = await fetch(url, { ...options, credentials: "include" });
   } catch (error) {
     console.error("[CareerPulse API] Could not reach the backend", {
       method,
@@ -122,4 +152,29 @@ export const createApplication = async (applicationData) => {
 export const updateApplicationStatus = async (applicationId, status) => {
   const response = await api.put(`/applications/${applicationId}`, { status });
   return response.data;
+};
+
+export const deleteApplication = async (applicationId) => {
+  const response = await api.delete(`/applications/${applicationId}`);
+  return response.data;
+};
+
+export const logoutUser = async () => {
+  await request("/auth/logout", { method: "POST" });
+};
+
+export const forgotPassword = async (email) => {
+  return request("/auth/forgot-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+};
+
+export const resetPassword = async (token, password) => {
+  return request("/auth/reset-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, password }),
+  });
 };

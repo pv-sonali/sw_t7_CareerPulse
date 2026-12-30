@@ -45,7 +45,7 @@ jobs:
 
       - name: Create backend environment for Docker Compose
         run: |
-          printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > app/backend/.env
+          printf 'JWT_SECRET=%s\nCORS_ORIGIN=http://localhost\n' "$(openssl rand -hex 32)" > .env
 
       - name: Build frontend
         working-directory: app/frontend

@@ -24,6 +24,21 @@ const userSchema = new mongoose.Schema(
       minlength: 8,
       select: false,
     },
+    refreshTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    resetPasswordTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    resetPasswordExpires: {
+      type: Date,
+      default: null,
+      select: false,
+    },
 
     // User profile details
     phone: {

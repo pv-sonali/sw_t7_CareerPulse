@@ -1,10 +1,172 @@
 
 const mongoose = require("mongoose");
 const JobApplication = require("../models/JobApplication");
+const { validateApplication } = require("../utils/validation");
+
+const allowedStatuses = [
+  "Applied",
+  "Under Review",
+  "Interview",
+  "Selected",
+  "Rejected"
+];
+
+const getAnalyticsForUser = async (userId, recentLimit = 5) => {
+  const normalizedLimit = Math.min(Math.max(Number(recentLimit) || 5, 1), 20);
+  const userObjectId = new mongoose.Types.ObjectId(userId);
+
+  const [
+    totalApplications,
+    statusSummary,
+    recentApplications,
+    interviewApplications
+  ] = await Promise.all([
+    JobApplication.countDocuments({ user: userObjectId }),
+    JobApplication.aggregate([
+      { $match: { user: userObjectId } },
+      { $group: { _id: "$status", count: { $sum: 1 } } }
+    ]),
+    JobApplication.find({ user: userObjectId })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(normalizedLimit)
+      .select("companyName jobTitle jobLocation jobType status applicationDate createdAt")
+      .lean(),
+    JobApplication.find({
+      user: userObjectId,
+      status: "Interview"
+    })
+      .sort({ applicationDate: -1, createdAt: -1 })
+      .select("companyName jobTitle jobLocation applicationDate status")
+      .lean()
+  ]);
+
+  const statusCounts = allowedStatuses.reduce((acc, statusName) => {
+    acc[statusName] = 0;
+    return acc;
+  }, {});
+
+  statusSummary.forEach((entry) => {
+    if (Object.prototype.hasOwnProperty.call(statusCounts, entry._id)) {
+      statusCounts[entry._id] = entry.count;
+    }
+  });
+
+  const interviewCount = statusCounts.Interview;
+  const interviewPercentage = totalApplications === 0
+    ? 0
+    : Number(((interviewCount / totalApplications) * 100).toFixed(2));
+
+  return {
+    totalApplications,
+    statusCounts,
+    applicationsByStatus: statusCounts,
+    recentApplications,
+    interviewStatistics: {
+      interviewCount,
+      totalApplications,
+      interviewPercentage,
+      applications: interviewApplications
+    },
+    interviewStats: {
+      interviewCount,
+      interviewPercentage
+    }
+  };
+};
+
+// Get dashboard analytics
+const getDashboardAnalytics = async (req, res) => {
+  try {
+    const userId = req.user.id || req.user._id;
+    const analytics = await getAnalyticsForUser(
+      userId,
+      req.query.limit
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Dashboard analytics retrieved successfully",
+      ...analytics
+    });
+  } catch (error) {
+    console.error("Dashboard analytics error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve dashboard analytics",
+      error: error.message
+    });
+  }
+};
+
+// Get total applications and status breakdown
+const getApplicationStatusAnalytics = async (req, res) => {
+  try {
+    const userId = req.user.id || req.user._id;
+    const analytics = await getAnalyticsForUser(userId, 1);
+
+    return res.status(200).json({
+      success: true,
+      totalApplications: analytics.totalApplications,
+      statusCounts: analytics.statusCounts,
+      applicationsByStatus: analytics.applicationsByStatus
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve application status analytics"
+    });
+  }
+};
+
+// Get recent applications
+const getRecentApplications = async (req, res) => {
+  try {
+    const userId = req.user.id || req.user._id;
+    const analytics = await getAnalyticsForUser(userId, req.query.limit);
+
+    return res.status(200).json({
+      success: true,
+      recentApplications: analytics.recentApplications
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve recent applications"
+    });
+  }
+};
+
+// Get interview statistics
+const getInterviewStatistics = async (req, res) => {
+  try {
+    const userId = req.user.id || req.user._id;
+    const analytics = await getAnalyticsForUser(userId, 1);
+
+    return res.status(200).json({
+      success: true,
+      interviewStatistics: analytics.interviewStatistics,
+      interviewStats: analytics.interviewStats
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve interview statistics"
+    });
+  }
+};
 
 // Create application
 const createApplication = async (req, res) => {
   try {
+    const validationErrors = validateApplication(req.body, true);
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid application data",
+        errors: validationErrors,
+      });
+    }
+
     const {
       companyName,
       jobTitle,
@@ -277,6 +439,14 @@ const getApplicationById = async (req, res) => {
 // Update application
 const updateApplication = async (req, res) => {
   try {
+    const validationErrors = validateApplication(req.body);
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid application data",
+        errors: validationErrors,
+      });
+    }
     const allowedFields = [
       "companyName",
       "jobTitle",
@@ -369,5 +539,9 @@ module.exports = {
   getApplications,
   getApplicationById,
   updateApplication,
-  deleteApplication
+  deleteApplication,
+  getDashboardAnalytics,
+  getApplicationStatusAnalytics,
+  getRecentApplications,
+  getInterviewStatistics
 };
