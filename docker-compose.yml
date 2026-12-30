@@ -20,12 +20,13 @@ services:
   backend:
     build: ./app/backend
     restart: unless-stopped
-    env_file:
-      - ./app/backend/.env
     environment:
       PORT: 5000
       MONGO_URI: mongodb://mongodb:27017/careerpulse
       NODE_ENV: production
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in the root .env file or environment}"
+    ports:
+      - "127.0.0.1:5000:5000"
     
     depends_on:
       mongodb:
