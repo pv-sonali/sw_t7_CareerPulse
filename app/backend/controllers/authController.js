@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { isValidEmail, isStrongPassword } = require("../utils/validation");
+const { createPasswordResetMailer } = require("../services/emailService");
 
 // Generate JWT token
 const generateToken = (userId) => {
@@ -249,6 +250,28 @@ const forgotPassword = async (req, res) => {
       ? req.body.email.trim().toLowerCase()
       : "";
 
+    let mailer;
+    if (process.env.NODE_ENV === "production") {
+      mailer = createPasswordResetMailer();
+      if (!mailer) {
+        console.error("Password reset email is unavailable because SMTP settings are incomplete.");
+        return res.status(503).json({
+          success: false,
+          message: "Password reset email is temporarily unavailable. Please try again later.",
+        });
+      }
+
+      try {
+        await mailer.verify();
+      } catch (error) {
+        console.error("Password reset SMTP verification failed:", error.message);
+        return res.status(503).json({
+          success: false,
+          message: "Password reset email is temporarily unavailable. Please try again later.",
+        });
+      }
+    }
+
     if (email) {
       const user = await User.findOne({ email }).select("+resetPasswordTokenHash +resetPasswordExpires");
 
@@ -263,6 +286,16 @@ const forgotPassword = async (req, res) => {
             success: true,
             message: "If the email exists, password reset instructions will be sent.",
             resetToken,
+          });
+        }
+
+        try {
+          await mailer.sendResetEmail(user.email, resetToken);
+        } catch (error) {
+          console.error("Password reset email delivery failed:", error.message);
+          return res.status(502).json({
+            success: false,
+            message: "Unable to send password reset email. Please try again later.",
           });
         }
       }
