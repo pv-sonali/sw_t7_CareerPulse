@@ -5,11 +5,13 @@ import Dashboard from "./Dashboard";
 
 const mockGetDashboardAnalytics = vi.fn();
 const mockGetApplications = vi.fn();
+const mockUpdateApplication = vi.fn();
 
 vi.mock("../services/api", () => ({
   getDashboardAnalytics: (...args) => mockGetDashboardAnalytics(...args),
   getApplications: (...args) => mockGetApplications(...args),
   createApplication: vi.fn(),
+  updateApplication: (...args) => mockUpdateApplication(...args),
   updateApplicationStatus: vi.fn(),
   deleteApplication: vi.fn(),
   logoutUser: vi.fn(),
@@ -162,5 +164,46 @@ describe("Dashboard overview analytics", () => {
     expect(await screen.findByText("Your progress starts here")).toBeTruthy();
     expect(screen.getByText("No recent activity yet")).toBeTruthy();
     expect(screen.getByText("No applications yet")).toBeTruthy();
+  });
+
+  it("opens edit modal and updates application details", async () => {
+    mockGetDashboardAnalytics.mockResolvedValue(sampleAnalytics);
+    mockGetApplications.mockResolvedValue(sampleApplicationsResponse);
+    mockUpdateApplication.mockResolvedValue({ success: true });
+
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>
+    );
+
+    const editButton = await screen.findByRole("button", {
+      name: /edit frontend engineer at northstar/i,
+    });
+    fireEvent.click(editButton);
+
+    expect(
+      screen.getByRole("heading", { name: /edit application/i })
+    ).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/location/i), {
+      target: { value: "Bengaluru, India" },
+    });
+    fireEvent.change(screen.getByLabelText(/notes/i), {
+      target: { value: "Prepare React system design notes" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateApplication).toHaveBeenCalledWith(
+        "app-1",
+        expect.objectContaining({
+          companyName: "Northstar",
+          jobTitle: "Frontend Engineer",
+          jobLocation: "Bengaluru, India",
+          notes: "Prepare React system design notes",
+        })
+      );
+    });
   });
 });

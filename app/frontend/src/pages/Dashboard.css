@@ -1305,6 +1305,41 @@
   border-top: 1px solid #f0f2f6;
 }
 
+.application-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.application-edit-button {
+  height: 26px;
+  padding: 0 9px;
+  color: #3a64c2;
+  background: #fff;
+  border: 1px solid #cfdcf6;
+  border-radius: 7px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.application-edit-button:hover:not(:disabled) {
+  background: #eff4ff;
+  border-color: #aac2f2;
+}
+
+.application-edit-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.application-edit-button:focus-visible,
+.application-delete-button:focus-visible {
+  outline: 2px solid #3974e8;
+  outline-offset: 2px;
+}
+
 .application-delete-button {
   height: 26px;
   padding: 0 8px;

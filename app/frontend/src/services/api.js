@@ -167,9 +167,13 @@ export const createApplication = async (applicationData) => {
   return response.data;
 };
 
-export const updateApplicationStatus = async (applicationId, status) => {
-  const response = await api.put(`/applications/${applicationId}`, { status });
+export const updateApplication = async (applicationId, applicationData) => {
+  const response = await api.put(`/applications/${applicationId}`, applicationData);
   return response.data;
+};
+
+export const updateApplicationStatus = async (applicationId, status) => {
+  return updateApplication(applicationId, { status });
 };
 
 export const deleteApplication = async (applicationId) => {
