@@ -6,6 +6,7 @@ import {
   getApplications,
   getDashboardAnalytics,
   logoutUser,
+  updateApplication,
   updateApplicationStatus,
 } from "../services/api";
 import "./Dashboard.css";
@@ -131,6 +132,10 @@ function Dashboard() {
   const [newApplication, setNewApplication] = useState(getInitialApplication);
   const [isCreatingApplication, setIsCreatingApplication] = useState(false);
   const [createApplicationError, setCreateApplicationError] = useState("");
+  const [editingApplication, setEditingApplication] = useState(null);
+  const [editApplicationForm, setEditApplicationForm] = useState(getInitialApplication);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [editApplicationError, setEditApplicationError] = useState("");
 
   useEffect(() => {
     if (!isAddApplicationOpen) return undefined;
@@ -144,6 +149,20 @@ function Dashboard() {
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
   }, [isAddApplicationOpen, isCreatingApplication]);
+
+  useEffect(() => {
+    if (!editingApplication) return undefined;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape" && !isSavingEdit) {
+        setEditingApplication(null);
+        setEditApplicationError("");
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [editingApplication, isSavingEdit]);
 
   // Debounce search input
   useEffect(() => {
@@ -421,6 +440,86 @@ function Dashboard() {
     }
   };
 
+  const handleOpenEditApplication = (application) => {
+    const rawDate = application.applicationDate
+      ? new Date(application.applicationDate)
+      : null;
+    const formattedDate =
+      rawDate && !Number.isNaN(rawDate.getTime())
+        ? rawDate.toISOString().slice(0, 10)
+        : "";
+
+    setEditingApplication(application);
+    setEditApplicationForm({
+      companyName: application.companyName || "",
+      jobTitle: application.jobTitle || "",
+      jobLocation: application.jobLocation || "",
+      jobType: jobTypes.includes(application.jobType)
+        ? application.jobType
+        : "Full-time",
+      applicationDate: formattedDate,
+      status: statuses.includes(application.status)
+        ? application.status
+        : "Applied",
+      jobLink: application.jobLink || "",
+      notes: application.notes || "",
+    });
+    setEditApplicationError("");
+  };
+
+  const handleCloseEditApplication = () => {
+    if (isSavingEdit) return;
+    setEditingApplication(null);
+    setEditApplicationError("");
+  };
+
+  const handleEditApplicationChange = (event) => {
+    const { name, value } = event.target;
+    setEditApplicationForm((previous) => ({ ...previous, [name]: value }));
+  };
+
+  const handleSaveApplicationEdit = async (event) => {
+    event.preventDefault();
+    if (!editingApplication?._id) return;
+
+    setEditApplicationError("");
+    setIsSavingEdit(true);
+
+    const payload = {
+      companyName: editApplicationForm.companyName.trim(),
+      jobTitle: editApplicationForm.jobTitle.trim(),
+      jobLocation: editApplicationForm.jobLocation.trim(),
+      jobType: editApplicationForm.jobType,
+      status: editApplicationForm.status,
+      jobLink: editApplicationForm.jobLink.trim(),
+      notes: editApplicationForm.notes.trim(),
+    };
+    if (editApplicationForm.applicationDate) {
+      payload.applicationDate = editApplicationForm.applicationDate;
+    }
+
+    try {
+      await updateApplication(editingApplication._id, payload);
+      setEditingApplication(null);
+      setActionMessage({
+        type: "success",
+        text: `Updated "${payload.jobTitle}" at ${payload.companyName}.`,
+      });
+      setLoading(true);
+      setAnalyticsLoading(true);
+      setRefreshTick((tick) => tick + 1);
+    } catch (requestError) {
+      setEditApplicationError(
+        getApplicationError(
+          requestError,
+          "Could not save changes to this application. Please try again."
+        )
+      );
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
   const handleOpenAddApplication = () => {
     setNewApplication(getInitialApplication());
     setCreateApplicationError("");
@@ -545,6 +644,13 @@ function Dashboard() {
               <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
             </svg>
             Overview
+          </Link>
+          <Link className="dashboard-nav-link" to="/jobs">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m20 20-4.2-4.2" />
+            </svg>
+            Discover jobs
           </Link>
           <a className="dashboard-nav-link" href="#applications">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1078,15 +1184,26 @@ function Dashboard() {
                           <time className="application-date" dateTime={application.applicationDate || undefined}>
                             {formatDate(application.applicationDate)}
                           </time>
-                          <button
-                            type="button"
-                            className="application-delete-button"
-                            onClick={() => handleDeleteApplication(application)}
-                            disabled={isDeleting || isUpdating}
-                            aria-label={`Delete ${application.jobTitle} at ${application.companyName}`}
-                          >
-                            {isDeleting ? "Deleting…" : "Delete"}
-                          </button>
+                          <div className="application-row-actions">
+                            <button
+                              type="button"
+                              className="application-edit-button"
+                              onClick={() => handleOpenEditApplication(application)}
+                              disabled={isDeleting || isUpdating}
+                              aria-label={`Edit ${application.jobTitle} at ${application.companyName}`}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="application-delete-button"
+                              onClick={() => handleDeleteApplication(application)}
+                              disabled={isDeleting || isUpdating}
+                              aria-label={`Delete ${application.jobTitle} at ${application.companyName}`}
+                            >
+                              {isDeleting ? "Deleting…" : "Delete"}
+                            </button>
+                          </div>
                         </article>
                       );
                     })}
@@ -1269,6 +1386,152 @@ function Dashboard() {
                   disabled={isCreatingApplication}
                 >
                   {isCreatingApplication ? "Saving…" : "Add application"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {editingApplication && (
+        <div
+          className="application-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) handleCloseEditApplication();
+          }}
+        >
+          <section
+            className="application-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-application-heading"
+          >
+            <header className="application-modal-header">
+              <div>
+                <p className="eyebrow">APPLICATION TRACKER</p>
+                <h2 id="edit-application-heading">Edit application</h2>
+              </div>
+              <button
+                type="button"
+                className="application-modal-close"
+                onClick={handleCloseEditApplication}
+                disabled={isSavingEdit}
+                aria-label="Close edit application form"
+              >
+                ×
+              </button>
+            </header>
+
+            <form className="application-form" onSubmit={handleSaveApplicationEdit}>
+              {editApplicationError && (
+                <p className="application-form-error" role="alert">
+                  {editApplicationError}
+                </p>
+              )}
+
+              <div className="application-form-grid">
+                <label className="application-form-field">
+                  Company name <span aria-hidden="true">*</span>
+                  <input
+                    autoFocus
+                    name="companyName"
+                    value={editApplicationForm.companyName}
+                    onChange={handleEditApplicationChange}
+                    maxLength={120}
+                    required
+                  />
+                </label>
+                <label className="application-form-field">
+                  Job title <span aria-hidden="true">*</span>
+                  <input
+                    name="jobTitle"
+                    value={editApplicationForm.jobTitle}
+                    onChange={handleEditApplicationChange}
+                    maxLength={120}
+                    required
+                  />
+                </label>
+                <label className="application-form-field">
+                  Location
+                  <input
+                    name="jobLocation"
+                    value={editApplicationForm.jobLocation}
+                    onChange={handleEditApplicationChange}
+                    maxLength={120}
+                  />
+                </label>
+                <label className="application-form-field">
+                  Job type
+                  <select
+                    name="jobType"
+                    value={editApplicationForm.jobType}
+                    onChange={handleEditApplicationChange}
+                  >
+                    {jobTypes.map((jobType) => (
+                      <option key={jobType} value={jobType}>{jobType}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="application-form-field">
+                  Application date
+                  <input
+                    type="date"
+                    name="applicationDate"
+                    value={editApplicationForm.applicationDate}
+                    onChange={handleEditApplicationChange}
+                  />
+                </label>
+                <label className="application-form-field">
+                  Status
+                  <select
+                    name="status"
+                    value={editApplicationForm.status}
+                    onChange={handleEditApplicationChange}
+                  >
+                    {statuses.map((status) => (
+                      <option key={status} value={status}>{status}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="application-form-field application-form-wide">
+                  Job link
+                  <input
+                    type="url"
+                    name="jobLink"
+                    value={editApplicationForm.jobLink}
+                    onChange={handleEditApplicationChange}
+                    placeholder="https://example.com/job"
+                    maxLength={2048}
+                  />
+                </label>
+                <label className="application-form-field application-form-wide">
+                  Notes
+                  <textarea
+                    name="notes"
+                    value={editApplicationForm.notes}
+                    onChange={handleEditApplicationChange}
+                    placeholder="Add interview prep notes, contact details, or reminders"
+                    rows={3}
+                    maxLength={2000}
+                  />
+                </label>
+              </div>
+
+              <div className="application-form-actions">
+                <button
+                  type="button"
+                  className="application-form-cancel"
+                  onClick={handleCloseEditApplication}
+                  disabled={isSavingEdit}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="add-application-button"
+                  disabled={isSavingEdit}
+                >
+                  {isSavingEdit ? "Saving…" : "Save changes"}
                 </button>
               </div>
             </form>
