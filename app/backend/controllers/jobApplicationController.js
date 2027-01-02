@@ -2,14 +2,7 @@
 const mongoose = require("mongoose");
 const JobApplication = require("../models/JobApplication");
 const { validateApplication } = require("../utils/validation");
-
-const allowedStatuses = [
-  "Applied",
-  "Under Review",
-  "Interview",
-  "Selected",
-  "Rejected"
-];
+const allowedStatuses = require("../constants/applicationStatuses");
 
 const getAnalyticsForUser = async (userId, recentLimit = 5) => {
   const normalizedLimit = Math.min(Math.max(Number(recentLimit) || 5, 1), 20);
@@ -33,7 +26,7 @@ const getAnalyticsForUser = async (userId, recentLimit = 5) => {
       .lean(),
     JobApplication.find({
       user: userObjectId,
-      status: "Interview"
+      status: "Interview Scheduled"
     })
       .sort({ applicationDate: -1, createdAt: -1 })
       .select("companyName jobTitle jobLocation applicationDate status")
@@ -51,7 +44,7 @@ const getAnalyticsForUser = async (userId, recentLimit = 5) => {
     }
   });
 
-  const interviewCount = statusCounts.Interview;
+  const interviewCount = statusCounts["Interview Scheduled"];
   const interviewPercentage = totalApplications === 0
     ? 0
     : Number(((interviewCount / totalApplications) * 100).toFixed(2));
@@ -278,14 +271,6 @@ const getApplications = async (req, res) => {
     }
 
     // Validate application status
-    const allowedStatuses = [
-      "Applied",
-      "Under Review",
-      "Interview",
-      "Selected",
-      "Rejected"
-    ];
-
     if (status && !allowedStatuses.includes(status)) {
       return res.status(400).json({
         success: false,

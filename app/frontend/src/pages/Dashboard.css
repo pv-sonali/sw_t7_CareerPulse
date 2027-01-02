@@ -1051,8 +1051,13 @@
   background: #8a70d4;
 }
 
-.status-dot-interview,
-.status-fill-interview {
+.status-dot-shortlisted,
+.status-fill-shortlisted {
+  background: #e2a844;
+}
+
+.status-dot-interview-scheduled,
+.status-fill-interview-scheduled {
   background: #e2a844;
 }
 
@@ -1222,7 +1227,12 @@
   background: #f2efff;
 }
 
-.status-badge-interview {
+.status-badge-shortlisted {
+  color: #a67722;
+  background: #fff6e6;
+}
+
+.status-badge-interview-scheduled {
   color: #a67722;
   background: #fff6e6;
 }

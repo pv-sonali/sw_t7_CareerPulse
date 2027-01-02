@@ -9,7 +9,14 @@ import {
 } from "../services/api";
 import "./Dashboard.css";
 
-const statuses = ["Applied", "Under Review", "Interview", "Selected", "Rejected"];
+const statuses = [
+  "Applied",
+  "Under Review",
+  "Shortlisted",
+  "Interview Scheduled",
+  "Selected",
+  "Rejected",
+];
 const PAGE_LIMIT = 8;
 const jobTypes = ["Full-time", "Part-time", "Internship", "Contract", "Remote"];
 
@@ -513,7 +520,7 @@ function Dashboard() {
               <article className="stat-card">
                 <span className="stat-icon stat-icon-amber" aria-hidden="true">✦</span>
                 <span className="stat-label">Interviews</span>
-                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : statusCounts.Interview}</strong>
+                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : statusCounts["Interview Scheduled"]}</strong>
                 <span className="stat-note">Keep preparing</span>
               </article>
               <article className="stat-card">

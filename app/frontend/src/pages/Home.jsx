@@ -2,8 +2,13 @@ import { Link } from "react-router-dom";
 import "./Home.css";
 
 const applications = [
-  { company: "Northstar", role: "Product Designer", status: "Interview", tone: "violet" },
-  { company: "Fieldwork", role: "UX Researcher", status: "In review", tone: "blue" },
+  {
+    company: "Northstar",
+    role: "Product Designer",
+    status: "Interview Scheduled",
+    tone: "violet",
+  },
+  { company: "Fieldwork", role: "UX Researcher", status: "Under Review", tone: "blue" },
   { company: "Goodside", role: "Visual Designer", status: "Applied", tone: "orange" },
 ];
 

@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const applicationStatuses = require("../constants/applicationStatuses");
 
 const jobApplicationSchema = new mongoose.Schema(
   {
@@ -33,7 +34,7 @@ const jobApplicationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["Applied", "Under Review", "Interview", "Selected", "Rejected"],
+      enum: applicationStatuses,
       default: "Applied"
     },
     jobLink: {
