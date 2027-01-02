@@ -4,6 +4,7 @@ import {
   createApplication,
   deleteApplication,
   getApplications,
+  getDashboardAnalytics,
   logoutUser,
   updateApplicationStatus,
 } from "../services/api";
@@ -38,10 +39,35 @@ const getInitialApplication = () => {
   };
 };
 
+const statusColors = {
+  Applied: "#5381e4",
+  "Under Review": "#8a70d4",
+  Shortlisted: "#e2a844",
+  "Interview Scheduled": "#d99b37",
+  Selected: "#45a780",
+  Rejected: "#d9787e",
+};
+
+const RECENT_ACTIVITY_LIMIT = 5;
+const DONUT_RADIUS = 54;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
+
 const emptyStatusCounts = statuses.reduce((acc, status) => {
   acc[status] = 0;
   return acc;
 }, {});
+
+const emptyAnalytics = {
+  totalApplications: 0,
+  statusCounts: emptyStatusCounts,
+  recentApplications: [],
+  interviewStatistics: {
+    interviewCount: 0,
+    totalApplications: 0,
+    interviewPercentage: 0,
+    applications: [],
+  },
+};
 
 const sortOptions = [
   { value: "createdAt", label: "Date added" },
@@ -74,8 +100,9 @@ function Dashboard() {
   const user = JSON.parse(localStorage.getItem("user") || "null");
 
   const [applications, setApplications] = useState([]);
-  const [statusCounts, setStatusCounts] = useState(emptyStatusCounts);
-  const [totalAllApplications, setTotalAllApplications] = useState(0);
+  const [analytics, setAnalytics] = useState(emptyAnalytics);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [analyticsError, setAnalyticsError] = useState("");
   const [pagination, setPagination] = useState({
     totalApplications: 0,
     totalPages: 0,
@@ -146,6 +173,79 @@ function Dashboard() {
     return () => clearTimeout(timer);
   }, [locationInput, locationFilter]);
 
+  // Fetch dashboard analytics from backend analytics API
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    getDashboardAnalytics(RECENT_ACTIVITY_LIMIT, controller.signal)
+      .then((data) => {
+        if (!active) return;
+
+        const nextStatusCounts = {
+          ...emptyStatusCounts,
+          ...(data.statusCounts || data.applicationsByStatus || {}),
+        };
+        const nextTotal =
+          typeof data.totalApplications === "number"
+            ? data.totalApplications
+            : Object.values(nextStatusCounts).reduce((sum, count) => sum + count, 0);
+        const interviewStats = data.interviewStatistics || {};
+        const interviewCount =
+          typeof interviewStats.interviewCount === "number"
+            ? interviewStats.interviewCount
+            : data.interviewStats?.interviewCount ??
+              nextStatusCounts["Interview Scheduled"];
+        const interviewPercentage =
+          typeof interviewStats.interviewPercentage === "number"
+            ? interviewStats.interviewPercentage
+            : data.interviewStats?.interviewPercentage ??
+              (nextTotal === 0 ? 0 : Number(((interviewCount / nextTotal) * 100).toFixed(2)));
+
+        setAnalytics({
+          totalApplications: nextTotal,
+          statusCounts: nextStatusCounts,
+          recentApplications: Array.isArray(data.recentApplications)
+            ? data.recentApplications
+            : [],
+          interviewStatistics: {
+            interviewCount,
+            totalApplications: nextTotal,
+            interviewPercentage,
+            applications: Array.isArray(interviewStats.applications)
+              ? interviewStats.applications
+              : [],
+          },
+        });
+        setAnalyticsError("");
+      })
+      .catch((requestError) => {
+        if (
+          !active ||
+          requestError.code === "ERR_CANCELED" ||
+          requestError.name === "CanceledError" ||
+          requestError.name === "AbortError"
+        ) {
+          return;
+        }
+
+        setAnalyticsError(
+          getApplicationError(
+            requestError,
+            "We couldn't load dashboard analytics. Please try again."
+          )
+        );
+      })
+      .finally(() => {
+        if (active) setAnalyticsLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [refreshTick]);
+
   // Fetch applications from backend API whenever filters, sort, pagination, or refresh changes
   useEffect(() => {
     const controller = new AbortController();
@@ -167,23 +267,8 @@ function Dashboard() {
         if (!active) return;
 
         const items = Array.isArray(data.applications) ? data.applications : [];
-        const derivedCounts = statuses.reduce((acc, status) => {
-          acc[status] = items.filter((item) => item.status === status).length;
-          return acc;
-        }, {});
-
-        const nextStatusCounts = data.statusCounts
-          ? { ...emptyStatusCounts, ...data.statusCounts }
-          : derivedCounts;
-
-        const nextTotalAll =
-          typeof data.totalAllApplications === "number"
-            ? data.totalAllApplications
-            : data.totalApplications ?? items.length;
 
         setApplications(items);
-        setStatusCounts(nextStatusCounts);
-        setTotalAllApplications(nextTotalAll);
         setPagination({
           totalApplications: data.totalApplications ?? items.length,
           totalPages: data.totalPages ?? 0,
@@ -223,7 +308,9 @@ function Dashboard() {
 
   const triggerReload = () => {
     setLoading(true);
+    setAnalyticsLoading(true);
     setError("");
+    setAnalyticsError("");
     setRefreshTick((tick) => tick + 1);
   };
 
@@ -281,6 +368,7 @@ function Dashboard() {
         text: `Updated "${application.jobTitle}" at ${application.companyName} to ${nextStatus}.`,
       });
       setLoading(true);
+      setAnalyticsLoading(true);
       setRefreshTick((tick) => tick + 1);
     } catch (requestError) {
       setActionMessage({
@@ -314,6 +402,7 @@ function Dashboard() {
         text: `Deleted "${application.jobTitle}" at ${application.companyName}.`,
       });
       setLoading(true);
+      setAnalyticsLoading(true);
       setRefreshTick((tick) => tick + 1);
     } catch (requestError) {
       setActionMessage({
@@ -371,6 +460,7 @@ function Dashboard() {
         text: "Application added successfully.",
       });
       setLoading(true);
+      setAnalyticsLoading(true);
       setRefreshTick((tick) => tick + 1);
     } catch (requestError) {
       setCreateApplicationError(
@@ -396,8 +486,37 @@ function Dashboard() {
   };
 
   const hasActiveFilters = Boolean(searchQuery || statusFilter || locationFilter);
+  const {
+    totalApplications: totalAllApplications,
+    statusCounts,
+    recentApplications,
+    interviewStatistics,
+  } = analytics;
   const inProgress = statusCounts.Applied + statusCounts["Under Review"];
   const maxStatusCount = Math.max(1, ...Object.values(statusCounts));
+  const offerRate =
+    totalAllApplications === 0
+      ? 0
+      : Number(((statusCounts.Selected / totalAllApplications) * 100).toFixed(1));
+  const interviewRate = interviewStatistics.interviewPercentage;
+
+  const donutSegments = statuses.reduce((segments, status) => {
+    const count = statusCounts[status];
+    if (count <= 0 || totalAllApplications === 0) return segments;
+
+    const length = (count / totalAllApplications) * DONUT_CIRCUMFERENCE;
+    const prevEnd = segments.length > 0 ? segments[segments.length - 1].end : 0;
+    segments.push({
+      status,
+      count,
+      percentage: Math.round((count / totalAllApplications) * 100),
+      length,
+      offset: prevEnd,
+      end: prevEnd + length,
+      color: statusColors[status],
+    });
+    return segments;
+  }, []);
 
   const startItem =
     pagination.totalApplications === 0
@@ -494,13 +613,17 @@ function Dashboard() {
                 <p className="eyebrow">YOUR PROGRESS</p>
                 <h2 id="activity-heading">Application overview</h2>
               </div>
-              {loading && <span className="loading-label">Refreshing…</span>}
+              {(loading || analyticsLoading) && (
+                <span className="loading-label">Refreshing…</span>
+              )}
             </div>
 
-            {error && (
+            {(error || analyticsError) && (
               <div className="dashboard-error" role="alert">
-                <span>{error}</span>
-                <button onClick={triggerReload} disabled={loading}>Try again</button>
+                <span>{analyticsError || error}</span>
+                <button onClick={triggerReload} disabled={loading || analyticsLoading}>
+                  Try again
+                </button>
               </div>
             )}
 
@@ -508,36 +631,54 @@ function Dashboard() {
               <article className="stat-card">
                 <span className="stat-icon stat-icon-blue" aria-hidden="true">↗</span>
                 <span className="stat-label">Applications</span>
-                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : totalAllApplications}</strong>
+                <strong className="stat-value">
+                  {analyticsLoading && totalAllApplications === 0 ? "—" : totalAllApplications}
+                </strong>
                 <span className="stat-note">Total tracked</span>
               </article>
               <article className="stat-card">
                 <span className="stat-icon stat-icon-violet" aria-hidden="true">◷</span>
                 <span className="stat-label">In progress</span>
-                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : inProgress}</strong>
+                <strong className="stat-value">
+                  {analyticsLoading && totalAllApplications === 0 ? "—" : inProgress}
+                </strong>
                 <span className="stat-note">Applied or under review</span>
               </article>
               <article className="stat-card">
                 <span className="stat-icon stat-icon-amber" aria-hidden="true">✦</span>
                 <span className="stat-label">Interviews</span>
-                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : statusCounts["Interview Scheduled"]}</strong>
-                <span className="stat-note">Keep preparing</span>
+                <strong className="stat-value">
+                  {analyticsLoading && totalAllApplications === 0
+                    ? "—"
+                    : interviewStatistics.interviewCount}
+                </strong>
+                <span className="stat-note">
+                  {totalAllApplications === 0
+                    ? "Keep preparing"
+                    : `${interviewRate}% interview rate`}
+                </span>
               </article>
               <article className="stat-card">
                 <span className="stat-icon stat-icon-green" aria-hidden="true">✓</span>
                 <span className="stat-label">Offers</span>
-                <strong className="stat-value">{loading && totalAllApplications === 0 ? "—" : statusCounts.Selected}</strong>
-                <span className="stat-note">Selected opportunities</span>
+                <strong className="stat-value">
+                  {analyticsLoading && totalAllApplications === 0 ? "—" : statusCounts.Selected}
+                </strong>
+                <span className="stat-note">
+                  {totalAllApplications === 0
+                    ? "Selected opportunities"
+                    : `${offerRate}% offer rate`}
+                </span>
               </article>
             </div>
           </section>
 
-          <div className="dashboard-lower-grid">
+          <div className="dashboard-analytics-grid">
             <section className="dashboard-panel status-panel" aria-labelledby="status-heading">
               <div className="panel-heading">
                 <div>
                   <p className="eyebrow">AT A GLANCE</p>
-                  <h2 id="status-heading">Application status</h2>
+                  <h2 id="status-heading">Status distribution</h2>
                 </div>
                 {statusFilter && (
                   <button
@@ -549,47 +690,184 @@ function Dashboard() {
                   </button>
                 )}
               </div>
-              {loading && totalAllApplications === 0 ? (
+              {analyticsLoading && totalAllApplications === 0 ? (
                 <p className="panel-message">Loading your status…</p>
               ) : totalAllApplications === 0 ? (
                 <div className="panel-empty">
                   <span className="empty-icon" aria-hidden="true">◎</span>
                   <strong>Your progress starts here</strong>
-                  <p>Track applications to see your status breakdown.</p>
+                  <p>Track applications to see your status distribution chart.</p>
                 </div>
               ) : (
-                <div className="status-list">
-                  {statuses.map((status) => {
-                    const slug = getStatusSlug(status);
-                    const isActive = statusFilter === status;
+                <div className="status-chart-layout">
+                  <div className="status-donut-wrapper">
+                    <svg
+                      className="status-donut-chart"
+                      viewBox="0 0 140 140"
+                      role="img"
+                      aria-label={`Application status distribution across ${totalAllApplications} applications`}
+                    >
+                      <title>Application status distribution</title>
+                      <circle
+                        className="donut-track"
+                        cx="70"
+                        cy="70"
+                        r={DONUT_RADIUS}
+                        fill="none"
+                        strokeWidth="16"
+                      />
+                      <g transform="rotate(-90 70 70)">
+                        {donutSegments.map((segment) => {
+                          const isActive = statusFilter === segment.status;
+                          return (
+                            <circle
+                              key={segment.status}
+                              className={`donut-segment${isActive ? " is-active" : ""}`}
+                              cx="70"
+                              cy="70"
+                              r={DONUT_RADIUS}
+                              fill="none"
+                              stroke={segment.color}
+                              strokeWidth={isActive ? 19 : 16}
+                              strokeDasharray={`${segment.length} ${DONUT_CIRCUMFERENCE}`}
+                              strokeDashoffset={-segment.offset}
+                              onClick={() =>
+                                handleStatusFilterChange(isActive ? "" : segment.status)
+                              }
+                            >
+                              <title>
+                                {segment.status}: {segment.count} ({segment.percentage}%)
+                              </title>
+                            </circle>
+                          );
+                        })}
+                      </g>
+                    </svg>
+                    <div className="status-donut-center" aria-hidden="true">
+                      <strong>{totalAllApplications}</strong>
+                      <span>Total</span>
+                    </div>
+                  </div>
 
-                    return (
-                      <button
-                        type="button"
-                        className={`status-row status-row-button${isActive ? " is-active" : ""}`}
-                        key={status}
-                        onClick={() =>
-                          handleStatusFilterChange(isActive ? "" : status)
-                        }
-                        aria-pressed={isActive}
-                      >
-                        <span className={`status-dot status-dot-${slug}`} />
-                        <span className="status-name">{status}</span>
-                        <span className="status-count">{statusCounts[status]}</span>
-                        <span className="status-track" aria-hidden="true">
-                          <span
-                            className={`status-fill status-fill-${slug}`}
-                            style={{ width: `${(statusCounts[status] / maxStatusCount) * 100}%` }}
-                          />
-                        </span>
-                      </button>
-                    );
-                  })}
+                  <div className="status-list">
+                    {statuses.map((status) => {
+                      const slug = getStatusSlug(status);
+                      const isActive = statusFilter === status;
+                      const count = statusCounts[status];
+                      const share =
+                        totalAllApplications === 0
+                          ? 0
+                          : Math.round((count / totalAllApplications) * 100);
+
+                      return (
+                        <button
+                          type="button"
+                          className={`status-row status-row-button${isActive ? " is-active" : ""}`}
+                          key={status}
+                          onClick={() =>
+                            handleStatusFilterChange(isActive ? "" : status)
+                          }
+                          aria-pressed={isActive}
+                        >
+                          <span className={`status-dot status-dot-${slug}`} />
+                          <span className="status-name">{status}</span>
+                          <span className="status-count">
+                            {count}
+                            <small className="status-share">{share}%</small>
+                          </span>
+                          <span className="status-track" aria-hidden="true">
+                            <span
+                              className={`status-fill status-fill-${slug}`}
+                              style={{ width: `${(count / maxStatusCount) * 100}%` }}
+                            />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </section>
 
-            <section className="dashboard-panel recent-panel" id="applications" aria-labelledby="recent-heading">
+            <section className="dashboard-panel activity-panel" id="recent-activity" aria-labelledby="recent-activity-heading">
+              <div className="panel-heading">
+                <div>
+                  <p className="eyebrow">LATEST UPDATES</p>
+                  <h2 id="recent-activity-heading">Recent activity</h2>
+                </div>
+                <span className="recent-count">
+                  Latest {RECENT_ACTIVITY_LIMIT}
+                </span>
+              </div>
+
+              {analyticsLoading && recentApplications.length === 0 ? (
+                <p className="panel-message">Loading recent activity…</p>
+              ) : recentApplications.length === 0 ? (
+                <div className="panel-empty">
+                  <span className="empty-icon" aria-hidden="true">◷</span>
+                  <strong>No recent activity yet</strong>
+                  <p>Applications you add will appear here with their latest status.</p>
+                </div>
+              ) : (
+                <div className="activity-content">
+                  <ul className="activity-list">
+                    {recentApplications.map((item) => {
+                      const slug = getStatusSlug(item.status);
+                      return (
+                        <li
+                          className="activity-item"
+                          key={item._id || `${item.companyName}-${item.jobTitle}`}
+                        >
+                          <span className="company-avatar" aria-hidden="true">
+                            {(item.companyName || "?").slice(0, 1).toUpperCase()}
+                          </span>
+                          <div className="activity-copy">
+                            <strong>{item.jobTitle}</strong>
+                            <span>
+                              {item.companyName}
+                              {item.jobLocation ? ` · ${item.jobLocation}` : ""}
+                            </span>
+                          </div>
+                          <span className={`application-status status-badge-${slug}`}>
+                            {item.status || "Applied"}
+                          </span>
+                          <time
+                            className="application-date"
+                            dateTime={item.createdAt || item.applicationDate || undefined}
+                          >
+                            {formatDate(item.applicationDate || item.createdAt)}
+                          </time>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  {interviewStatistics.interviewCount > 0 && (
+                    <div className="interview-highlight">
+                      <div className="interview-highlight-header">
+                        <span className="interview-highlight-title">
+                          Interview pipeline
+                        </span>
+                        <span className="interview-highlight-rate">
+                          {interviewStatistics.interviewCount} active · {interviewRate}%
+                        </span>
+                      </div>
+                      {interviewStatistics.applications.length > 0 && (
+                        <p className="interview-highlight-roles">
+                          {interviewStatistics.applications
+                            .slice(0, 3)
+                            .map((role) => `${role.jobTitle} (${role.companyName})`)
+                            .join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <section className="dashboard-panel tracker-panel" id="applications" aria-labelledby="recent-heading">
               <div className="panel-heading">
                 <div>
                   <p className="eyebrow">APPLICATION TRACKER</p>
@@ -845,7 +1123,6 @@ function Dashboard() {
                 </>
               )}
             </section>
-          </div>
           <footer className="dashboard-footer">A little progress each day adds up to big results.</footer>
         </div>
       </main>

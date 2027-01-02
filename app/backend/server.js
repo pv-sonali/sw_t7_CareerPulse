@@ -1,5 +1,12 @@
 require("dotenv").config();
 
+const { readSecret } = require("./config/secrets");
+const jwtSecret = readSecret("JWT_SECRET");
+
+if (jwtSecret) {
+  process.env.JWT_SECRET = jwtSecret;
+}
+
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
@@ -79,9 +86,9 @@ app.get("/api/health", async (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
-  if (!process.env.JWT_SECRET) {
+  if (!jwtSecret) {
     console.error(
-      "JWT_SECRET is required. Set it in the root .env file or the process environment."
+      "JWT_SECRET is required. Set JWT_SECRET_FILE or JWT_SECRET in the environment."
     );
     process.exit(1);
   }

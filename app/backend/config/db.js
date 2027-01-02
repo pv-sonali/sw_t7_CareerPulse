@@ -1,12 +1,13 @@
 
 const mongoose = require("mongoose");
+const { readSecret } = require("./secrets");
 
 const connectDB = async () => {
   try {
-    const mongoURI = process.env.MONGO_URI;
+    const mongoURI = readSecret("MONGO_URI");
 
     if (!mongoURI) {
-      throw new Error("MONGO_URI is missing from environment variables");
+      throw new Error("MONGO_URI_FILE or MONGO_URI is required");
     }
 
     await mongoose.connect(mongoURI);

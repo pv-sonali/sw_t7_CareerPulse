@@ -154,6 +154,14 @@ export const getJobListing = async (jobId) => {
   return response.data;
 };
 
+export const getDashboardAnalytics = async (limit = 5, signal) => {
+  const response = await api.get("/applications/analytics", {
+    params: { limit },
+    signal,
+  });
+  return response.data;
+};
+
 export const createApplication = async (applicationData) => {
   const response = await api.post("/applications", applicationData);
   return response.data;
