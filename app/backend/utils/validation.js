@@ -1,3 +1,5 @@
+const applicationStatuses = require("../constants/applicationStatuses");
+
 const isValidEmail = (value) => {
   return typeof value === "string" &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -84,6 +86,9 @@ const validateApplication = (body, requireRequiredFields = false) => {
   }
   if (body.jobLink !== undefined && !isValidUrl(body.jobLink)) {
     errors.push("Job link must be a valid HTTP or HTTPS URL");
+  }
+  if (body.status !== undefined && !applicationStatuses.includes(body.status)) {
+    errors.push(`Status must be one of: ${applicationStatuses.join(", ")}`);
   }
   if (body.notes !== undefined &&
     (typeof body.notes !== "string" || body.notes.length > 2000)) {

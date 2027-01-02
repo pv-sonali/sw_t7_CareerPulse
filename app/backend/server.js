@@ -15,6 +15,9 @@ const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 const jobApplicationRoutes = require("./routes/jobApplicationRoutes");
+const jobListingRoutes = require("./routes/jobListingRoutes");
+const seedSampleJobs = require("./services/seedSampleJobs");
+const migrateApplicationStatuses = require("./services/migrateApplicationStatuses");
 
 const app = express();
 
@@ -50,6 +53,7 @@ app.use("/api/auth/forgot-password", authLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/applications", jobApplicationRoutes);
+app.use("/api/jobs", jobListingRoutes);
 app.get("/api/health", async (req, res) => {
   try {
     const mongoose = require("mongoose");
@@ -90,6 +94,8 @@ const startServer = async () => {
   }
 
   await connectDB();
+  await migrateApplicationStatuses();
+  await seedSampleJobs();
 
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

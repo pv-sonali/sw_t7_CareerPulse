@@ -144,6 +144,16 @@ export const getApplications = async (params = {}, signal) => {
   return response.data;
 };
 
+export const getJobListings = async (params = {}, signal) => {
+  const response = await api.get("/jobs", { params, signal });
+  return response.data;
+};
+
+export const getJobListing = async (jobId) => {
+  const response = await api.get(`/jobs/${encodeURIComponent(jobId)}`);
+  return response.data;
+};
+
 export const getDashboardAnalytics = async (limit = 5, signal) => {
   const response = await api.get("/applications/analytics", {
     params: { limit },

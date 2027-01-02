@@ -146,6 +146,22 @@ Successful response:
 }
 ```
 
+## 💼 Job Listings API
+
+The backend seeds a small set of sample listings into MongoDB on startup without
+overwriting existing listings. Job discovery endpoints are public:
+
+```http
+GET /api/jobs?search=engineer&location=Bengaluru&jobType=Full-time
+GET /api/jobs?company=Northstar&title=Frontend&page=1&limit=10
+GET /api/jobs/:id
+```
+
+`search` matches title or company; `company`, `title`, `location`, and `jobType`
+can be combined as filters. List responses include pagination metadata and a
+`jobs` array. Each listing includes its title, company, location, description,
+job type, and eligibility requirements.
+
 ## 🔄 CI/CD
 
 GitHub Actions is used to automate:

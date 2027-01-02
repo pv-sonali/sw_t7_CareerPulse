@@ -21,7 +21,7 @@ const sampleAnalytics = {
   statusCounts: {
     Applied: 1,
     "Under Review": 1,
-    Interview: 1,
+    "Interview Scheduled": 1,
     Selected: 1,
     Rejected: 0,
   },
@@ -31,7 +31,7 @@ const sampleAnalytics = {
       companyName: "Northstar",
       jobTitle: "Frontend Engineer",
       jobLocation: "Remote",
-      status: "Interview",
+      status: "Interview Scheduled",
       applicationDate: "2026-12-20T00:00:00.000Z",
       createdAt: "2026-12-20T00:00:00.000Z",
     },
@@ -54,7 +54,7 @@ const sampleAnalytics = {
         _id: "app-1",
         companyName: "Northstar",
         jobTitle: "Frontend Engineer",
-        status: "Interview",
+        status: "Interview Scheduled",
       },
     ],
   },
@@ -106,11 +106,18 @@ describe("Dashboard overview analytics", () => {
     expect(screen.getAllByText("Frontend Engineer").length).toBeGreaterThan(0);
 
     // Clicking a status distribution row filters the applications API call
-    fireEvent.click(screen.getByRole("button", { name: /Interview\s*1\s*25%/i }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Interview Scheduled\s*1\s*25%/i,
+      })
+    );
 
     await waitFor(() => {
       expect(mockGetApplications).toHaveBeenLastCalledWith(
-        expect.objectContaining({ status: "Interview", page: 1 }),
+        expect.objectContaining({
+          status: "Interview Scheduled",
+          page: 1,
+        }),
         expect.any(AbortSignal)
       );
     });
@@ -123,7 +130,7 @@ describe("Dashboard overview analytics", () => {
       statusCounts: {
         Applied: 0,
         "Under Review": 0,
-        Interview: 0,
+        "Interview Scheduled": 0,
         Selected: 0,
         Rejected: 0,
       },

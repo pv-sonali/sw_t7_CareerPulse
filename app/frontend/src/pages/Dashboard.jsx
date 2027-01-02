@@ -10,7 +10,14 @@ import {
 } from "../services/api";
 import "./Dashboard.css";
 
-const statuses = ["Applied", "Under Review", "Interview", "Selected", "Rejected"];
+const statuses = [
+  "Applied",
+  "Under Review",
+  "Shortlisted",
+  "Interview Scheduled",
+  "Selected",
+  "Rejected",
+];
 const PAGE_LIMIT = 8;
 const jobTypes = ["Full-time", "Part-time", "Internship", "Contract", "Remote"];
 
@@ -35,7 +42,8 @@ const getInitialApplication = () => {
 const statusColors = {
   Applied: "#5381e4",
   "Under Review": "#8a70d4",
-  Interview: "#e2a844",
+  Shortlisted: "#e2a844",
+  "Interview Scheduled": "#d99b37",
   Selected: "#45a780",
   Rejected: "#d9787e",
 };
@@ -186,7 +194,8 @@ function Dashboard() {
         const interviewCount =
           typeof interviewStats.interviewCount === "number"
             ? interviewStats.interviewCount
-            : data.interviewStats?.interviewCount ?? nextStatusCounts.Interview;
+            : data.interviewStats?.interviewCount ??
+              nextStatusCounts["Interview Scheduled"];
         const interviewPercentage =
           typeof interviewStats.interviewPercentage === "number"
             ? interviewStats.interviewPercentage

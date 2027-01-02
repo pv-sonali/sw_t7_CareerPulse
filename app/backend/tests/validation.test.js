@@ -38,3 +38,12 @@ test("validates application create fields", () => {
   assert.equal(errors.length, 1);
   assert.match(errors[0], /HTTP or HTTPS/i);
 });
+
+test("accepts PRD application statuses and rejects the retired Interview status", () => {
+  assert.deepEqual(validateApplication({ status: "Shortlisted" }), []);
+  assert.deepEqual(validateApplication({ status: "Interview Scheduled" }), []);
+  assert.match(
+    validateApplication({ status: "Interview" })[0],
+    /Status must be one of/
+  );
+});

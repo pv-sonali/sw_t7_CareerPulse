@@ -49,16 +49,16 @@ test("dashboard analytics returns totals, status counts, recent items, and inter
   JobApplication.aggregate = async () => [
     { _id: "Applied", count: 1 },
     { _id: "Under Review", count: 1 },
-    { _id: "Interview", count: 1 },
+    { _id: "Interview Scheduled", count: 1 },
     { _id: "Selected", count: 1 },
   ];
   JobApplication.find = (query) => {
-    if (query.status === "Interview") {
+    if (query.status === "Interview Scheduled") {
       return createQuery([
         {
           companyName: "Northstar",
           jobTitle: "Developer",
-          status: "Interview",
+          status: "Interview Scheduled",
         },
       ]);
     }
@@ -66,7 +66,7 @@ test("dashboard analytics returns totals, status counts, recent items, and inter
       {
         companyName: "Northstar",
         jobTitle: "Developer",
-        status: "Interview",
+        status: "Interview Scheduled",
       },
     ]);
   };
@@ -82,7 +82,7 @@ test("dashboard analytics returns totals, status counts, recent items, and inter
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.totalApplications, 4);
-    assert.equal(res.body.statusCounts.Interview, 1);
+    assert.equal(res.body.statusCounts["Interview Scheduled"], 1);
     assert.equal(res.body.interviewStatistics.interviewCount, 1);
     assert.equal(res.body.interviewStatistics.interviewPercentage, 25);
     assert.equal(res.body.recentApplications.length, 1);
